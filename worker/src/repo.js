@@ -10,7 +10,7 @@ export async function findUserByUsername(sql, username) {
   const rows = await sql`
     select s.*, b.name as branch_name
     from servants s
-    join branches b on b.id = s.branch_id
+    left join branches b on b.id = s.branch_id
     where lower(s.username) = lower(${username})
     limit 1
   `;
@@ -22,7 +22,7 @@ export async function getServant(sql, id) {
     select s.id, s.name, s.role, s.branch_id, s.is_active, s.token_version,
            s.must_change_password, s.phone, b.name as branch_name
     from servants s
-    join branches b on b.id = s.branch_id
+    left join branches b on b.id = s.branch_id
     where s.id = ${id}::uuid
     limit 1
   `;
@@ -343,5 +343,215 @@ export async function listServants(sql, branchId) {
       and role in ('servant', 'branch_admin')
       and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
     order by name
+  `;
+}
+
+// ================= المالك (كل الفروع) =================
+
+export async function listBranchesWithStats(sql) {
+  return await sql`
+    select b.id, b.name, b.responsible_name, b.phone,
+           (select s.name from servants s
+             where s.branch_id = b.id and s.role = 'branch_admin' and s.is_active
+             order by s.created_at desc limit 1) as admin_name,
+           (select s.username from servants s
+             where s.branch_id = b.id and s.role = 'branch_admin' and s.is_active
+             order by s.created_at desc limit 1) as admin_username,
+           (select count(*) from places p where p.branch_id = b.id and p.is_active)::int as places,
+           (select count(*) from people pe join places p on p.id = pe.place_id
+             where p.branch_id = b.id and pe.is_active)::int as people,
+           (select count(*) from servants s
+             where s.branch_id = b.id and s.is_active and s.role in ('servant', 'branch_admin'))::int as servants,
+           (select count(*) from campaigns c where c.branch_id = b.id)::int as campaigns,
+           (select count(*) from visits v join campaigns c on c.id = v.campaign_id
+             where c.branch_id = b.id)::int as visits
+    from branches b
+    order by b.name
+  `;
+}
+
+export async function createBranch(sql, { name, responsibleName, phone }) {
+  const rows = await sql`
+    insert into branches (name, responsible_name, phone)
+    values (${name}, ${responsibleName}, ${phone})
+    returning id, name, responsible_name, phone
+  `;
+  return rows[0] ?? null;
+}
+
+export async function getBranch(sql, id) {
+  const rows = await sql`select id, name, responsible_name, phone from branches where id = ${id}::uuid limit 1`;
+  return rows[0] ?? null;
+}
+
+export async function activeBranchAdmin(sql, branchId) {
+  const rows = await sql`
+    select id, name, username from servants
+    where branch_id = ${branchId}::uuid and role = 'branch_admin' and is_active
+    order by created_at desc limit 1
+  `;
+  return rows[0] ?? null;
+}
+
+export async function deactivateBranchAdmins(sql, branchId) {
+  await sql`
+    update servants set is_active = false, token_version = token_version + 1
+    where branch_id = ${branchId}::uuid and role = 'branch_admin' and is_active
+  `;
+}
+
+export async function insertServant(sql, { branchId, name, role, username, passwordHash, salt, iterations, phone, mustChange = true }) {
+  const rows = await sql`
+    insert into servants (branch_id, name, role, username, password_hash, password_salt,
+                          password_iterations, must_change_password, phone)
+    values (${branchId}::uuid, ${name}, ${role}, ${username}, ${passwordHash}, ${salt},
+            ${iterations}, ${mustChange}, ${phone})
+    returning id, name, username, role, branch_id
+  `;
+  return rows[0] ?? null;
+}
+
+export async function listBranchServants(sql, branchId) {
+  return await sql`
+    select id, name, username, role, phone, is_active, must_change_password,
+           (select count(*) from assignments a where a.servant_id = servants.id)::int as assignments
+    from servants
+    where (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
+      and role <> 'owner'
+    order by is_active desc, name
+  `;
+}
+
+export async function setServantActive(sql, id, active, branchId) {
+  const rows = await sql`
+    update servants
+       set is_active = ${active}, token_version = token_version + 1
+     where id = ${id}::uuid
+       and role <> 'owner'
+       and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
+    returning id, is_active
+  `;
+  return rows[0] ?? null;
+}
+
+export async function listCampaignsAll(sql, branchId) {
+  return await sql`
+    select c.id, c.name, c.starts_on, c.ends_on, c.status, b.name as branch_name,
+           (select count(distinct a.place_id) from assignments a where a.campaign_id = c.id)::int as places_total,
+           (select count(distinct v.place_id) from visits v where v.campaign_id = c.id)::int as places_done,
+           (select count(distinct a.servant_id) from assignments a where a.campaign_id = c.id)::int as servants_count
+    from campaigns c
+    join branches b on b.id = c.branch_id
+    where (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+    order by c.starts_on desc, c.name
+  `;
+}
+
+export async function createPlace(sql, { branchId, address, floor, apartmentNo, lat, lon, notes }) {
+  const rows = await sql`
+    insert into places (branch_id, address, floor, apartment_no, lat, lon, notes)
+    values (${branchId}::uuid, ${address}, ${floor}, ${apartmentNo}, ${lat}, ${lon}, ${notes})
+    returning id, address
+  `;
+  return rows[0] ?? null;
+}
+
+export async function addPerson(sql, { placeId, name, phone, college, studyYear, town, relation }) {
+  const rows = await sql`
+    insert into people (place_id, name, phone, college, study_year, town, relation)
+    select ${placeId}::uuid, ${name}, ${phone}, ${college}, ${studyYear}, ${town}, ${relation}
+    where exists (select 1 from places p where p.id = ${placeId}::uuid)
+    returning id, name
+  `;
+  return rows[0] ?? null;
+}
+
+export async function visitLog(sql, { branchId, campaignId, limit = 200 }) {
+  return await sql`
+    select v.id, v.visited_at, v.notes,
+           c.name as campaign_name, p.address, p.apartment_no,
+           s.name as servant_name,
+           coalesce((
+             select json_agg(pp.name order by pp.name)
+             from visit_people vp join people pp on pp.id = vp.person_id
+             where vp.visit_id = v.id
+           ), '[]'::json) as present
+    from visits v
+    join campaigns c on c.id = v.campaign_id
+    join places p on p.id = v.place_id
+    join servants s on s.id = v.servant_id
+    where (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+      and (${campaignId}::uuid is null or v.campaign_id = ${campaignId}::uuid)
+    order by v.visited_at desc
+    limit ${Math.min(Number(limit) || 200, 500)}
+  `;
+}
+
+export async function attendanceForDay(sql, { branchId, day }) {
+  return await sql`
+    select s.id as servant_id, s.name, s.role,
+           coalesce(a.status, 'not_set') as status, a.note
+    from servants s
+    left join attendance a on a.servant_id = s.id and a.day = ${day}::date
+    where s.is_active and s.role in ('servant', 'branch_admin')
+      and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+    order by s.name
+  `;
+}
+
+export async function upsertAttendance(sql, { servantId, day, status, recordedBy, note }) {
+  const rows = await sql`
+    insert into attendance (servant_id, day, status, recorded_by, note)
+    select ${servantId}::uuid, ${day}::date, ${status}, ${recordedBy}::uuid, ${note}
+    where exists (select 1 from servants s where s.id = ${servantId}::uuid and s.is_active)
+    on conflict (servant_id, day) do update
+      set status = excluded.status, recorded_by = excluded.recorded_by, note = excluded.note
+    returning servant_id, day, status
+  `;
+  return rows[0] ?? null;
+}
+
+export async function ownerOverview(sql) {
+  const rows = await sql`
+    select (select count(*) from branches)::int as branches,
+           (select count(*) from servants where role = 'branch_admin' and is_active)::int as admins,
+           (select count(*) from servants where role = 'servant' and is_active)::int as servants,
+           (select count(*) from places where is_active)::int as places,
+           (select count(*) from people where is_active)::int as people,
+           (select count(*) from campaigns)::int as campaigns,
+           (select count(*) from visits)::int as visits,
+           (select max(visited_at) from visits) as last_visit
+  `;
+  return rows[0] ?? null;
+}
+
+export async function placeBranch(sql, placeId) {
+  const rows = await sql`select branch_id from places where id = ${placeId}::uuid limit 1`;
+  return rows[0]?.branch_id ?? null;
+}
+
+export async function servantBranch(sql, servantId) {
+  const rows = await sql`select branch_id, role, is_active from servants where id = ${servantId}::uuid limit 1`;
+  return rows[0] ?? null;
+}
+
+export async function usernameTaken(sql, username) {
+  const rows = await sql`select 1 from servants where lower(username) = lower(${username}) limit 1`;
+  return rows.length > 0;
+}
+
+export async function countOwners(sql) {
+  const rows = await sql`select count(*)::int as n from servants where role = 'owner'`;
+  return rows[0]?.n ?? 0;
+}
+
+export async function listBranchPlaces(sql, branchId) {
+  return await sql`
+    select p.id, p.address, p.floor, p.apartment_no, p.lat, p.lon, p.is_active,
+           (select count(*) from people pe where pe.place_id = p.id and pe.is_active)::int as people
+    from places p
+    where p.is_active
+      and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
+    order by p.address
   `;
 }

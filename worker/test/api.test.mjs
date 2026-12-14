@@ -452,6 +452,168 @@ test('١٠. خادم تاني مع الأساسي على نفس المكان', a
   assert.equal(third.status, 400, 'المكان ليه خادمين بالكتير');
 });
 
+
+async function createOwner() {
+  const { hashPassword, randomSalt } = await import('../src/auth.js');
+  const salt = randomSalt();
+  const hash = await hashPassword('Owner@2026', salt);
+  await db.exec(`
+    insert into servants (branch_id, name, role, username, password_hash, password_salt,
+                          password_iterations, must_change_password)
+    values (null, 'نادي ناصر مسعود', 'owner', 'owner', '${hash}', '${salt}', 100000, false)
+  `);
+}
+
+test('١١. المالك: ينشئ فرع وأمين خدمة، والأمين يعمل خدامه', async () => {
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+
+  const overview = await call('/api/owner/overview', { token: owner.token });
+  assert.equal(overview.status, 200);
+  assert.equal(overview.body.overview.branches, 1, 'الفرع التجريبي');
+  assert.equal(overview.body.overview.admins, 0);
+
+  const branch = await call('/api/owner/branches', {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'فرع مار جرجس', responsible_name: 'أمين تجريبي', phone: '01000000000' },
+  });
+  assert.equal(branch.status, 201);
+  const branchId = branch.body.branch.id;
+
+  const admin = await call(`/api/owner/branches/${branchId}/admin`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أمين فرع مار جرجس', username: 'amir' },
+  });
+  assert.equal(admin.status, 201);
+  assert.ok(admin.body.temp_password && admin.body.temp_password.length >= 8);
+
+  // الأمين الجديد بيدخل بكلمة السر المؤقتة، ولازم يغيرها
+  const firstLogin = await login('amir', admin.body.temp_password);
+  assert.equal(firstLogin.user.must_change_password, true);
+  const blocked = await call('/api/admin/servants', { token: firstLogin.token });
+  assert.equal(blocked.status, 403);
+  const changed = await call('/api/password', {
+    method: 'POST',
+    token: firstLogin.token,
+    body: { current_password: admin.body.temp_password, new_password: 'Amir@2027' },
+  });
+  assert.equal(changed.status, 200);
+  const amirToken = changed.body.token;
+
+  // الأمين بيعمل خادم في فرعه
+  const servant = await call('/api/admin/servants', {
+    method: 'POST',
+    token: amirToken,
+    body: { name: 'خادم جديد', username: 'newservant' },
+  });
+  assert.equal(servant.status, 201);
+  assert.ok(servant.body.temp_password);
+
+  const list = await call('/api/admin/servants', { token: amirToken });
+  assert.equal(list.status, 200);
+  assert.equal(list.body.servants.length, 2, 'الأمين + الخادم الجديد');
+
+  // المالك بيشوف الفروع كلها
+  const branches = await call('/api/owner/branches', { token: owner.token });
+  assert.equal(branches.body.branches.length, 2);
+  const withAdmin = branches.body.branches.find((b) => b.id === branchId);
+  assert.equal(withAdmin.admin_username, 'amir');
+
+  // الخادم مايشوفش لوحة المالك
+  const forbidden = await call('/api/owner/branches', { token: amirToken });
+  assert.equal(forbidden.status, 403);
+});
+
+test('١٢. الأمين: أماكن ونفر وحضور وسجل زيارات، ومعزول على فرعه', async () => {
+  const admin = await login('admin', 'Admin@2026');
+
+  // مكان جديد + نفر جوه
+  const place = await call('/api/admin/places', {
+    method: 'POST',
+    token: admin.token,
+    body: { branch_id: BRANCH, address: 'شقة جديدة — شارع الاختبار', floor: '٢', apartment_no: '٩' },
+  });
+  assert.equal(place.status, 201);
+  const placeId = place.body.place.id;
+
+  const person = await call(`/api/admin/places/${placeId}/people`, {
+    method: 'POST',
+    token: admin.token,
+    body: { name: 'نفر جديد', phone: '01000000099' },
+  });
+  assert.equal(person.status, 201);
+
+  const places = await call('/api/admin/places', { token: admin.token });
+  assert.equal(places.status, 200);
+  const created = places.body.places.find((p) => p.id === placeId);
+  assert.equal(created.people, 1);
+
+  // زيارة من مينا، وبعدها السجل عند الأمين
+  const visit = await call('/api/visits', {
+    method: 'POST',
+    token: (await login('mina', 'Mina@2026')).token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'log-1', present_person_ids: [PERSON(1), PERSON(2)] },
+  });
+  assert.equal(visit.status, 200);
+  const log = await call('/api/admin/visits', { token: admin.token });
+  assert.equal(log.status, 200);
+  assert.equal(log.body.visits.length, 1);
+  assert.equal(log.body.visits[0].servant_name, 'مينا جرجس (تجريبي)');
+  assert.equal(log.body.visits[0].present.length, 2);
+
+  // الحضور
+  const day = '2026-12-15';
+  const attendance = await call(`/api/admin/attendance?day=${day}`, { token: admin.token });
+  assert.equal(attendance.status, 200);
+  assert.ok(attendance.body.rows.length >= 2);
+  const marked = await call('/api/admin/attendance', {
+    method: 'POST',
+    token: admin.token,
+    body: { servant_id: MINA, day, status: 'present' },
+  });
+  assert.equal(marked.status, 200);
+  const after = await call(`/api/admin/attendance?day=${day}`, { token: admin.token });
+  const minaRow = after.body.rows.find((r) => r.servant_id === MINA);
+  assert.equal(minaRow.status, 'present');
+
+  // الحملات: إنشاء وقفل
+  const created2 = await call('/api/campaigns', {
+    method: 'POST',
+    token: admin.token,
+    body: { name: 'افتقاد تجريبي', starts_on: '2026-12-16', ends_on: '2026-12-20', branch_id: BRANCH },
+  });
+  assert.equal(created2.status, 201);
+  const campaigns = await call('/api/admin/campaigns', { token: admin.token });
+  assert.equal(campaigns.body.campaigns.length, 2);
+
+  // أمين فرع تاني مايشوفش حاجة من الفرع ده
+  await db.exec(`
+    insert into branches (id, name) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'فرع تاني');
+    insert into servants (branch_id, name, role, username, password_hash, password_salt, password_iterations, must_change_password)
+    values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'أمين تاني', 'branch_admin', 'otheradmin', 'x', 'y', 100000, false)`);
+  const { hashPassword, randomSalt } = await import('../src/auth.js');
+  const salt = randomSalt();
+  const hash = await hashPassword('Other@2026', salt);
+  await db.exec(`update servants set password_hash = '${hash}', password_salt = '${salt}' where username = 'otheradmin'`);
+  const other = await login('otheradmin', 'Other@2026');
+
+  const otherPlaces = await call(`/api/admin/places?branch_id=${BRANCH}`, { token: other.token });
+  assert.equal(otherPlaces.status, 200);
+  assert.equal(otherPlaces.body.places.length, 0, 'أمين الفرع التاني مايشوفش أماكن فرع تاني');
+
+  const otherPlaceDetail = await call(`/api/admin/places/${placeId}/people`, {
+    method: 'POST',
+    token: other.token,
+    body: { name: 'دخيل' },
+  });
+  assert.equal(otherPlaceDetail.status, 404);
+
+  const otherVisits = await call('/api/admin/visits', { token: other.token });
+  assert.equal(otherVisits.body.visits.length, 0);
+});
+
 test.after(async () => {
   await db.close();
 });

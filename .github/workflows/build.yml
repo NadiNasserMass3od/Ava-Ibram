@@ -114,6 +114,7 @@ jobs:
       # الأسرار مش مسموح بيها جوه if، فبنحوّلها لمتغير في env الأول
       HAS_DB: ${{ secrets.DATABASE_URL != '' }}
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      HAS_OWNER: ${{ secrets.OWNER_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -132,6 +133,27 @@ jobs:
             *) echo "::error::DATABASE_URL مش connection string — لازم يبدأ بـpostgresql:// (أول ١٢ حرف: $(printf '%s' "$URL" | cut -c1-12))"; exit 1 ;;
           esac
           psql "$URL" -v ON_ERROR_STOP=1 -f db/schema.sql
+
+      - name: Apply migrations
+        if: env.HAS_DB == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          URL="$(printf '%s' "$DATABASE_URL" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
+          for f in db/migrations/*.sql; do
+            echo "→ $f"
+            psql "$URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Ensure owner account
+        if: env.HAS_DB == 'true' && env.HAS_OWNER == 'true'
+        working-directory: worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OWNER_PASSWORD: ${{ secrets.OWNER_PASSWORD }}
+        run: |
+          npm install --silent
+          node scripts/ensure-owner.mjs
 
       - name: Deploy Cloudflare Worker
         if: env.HAS_CF == 'true'

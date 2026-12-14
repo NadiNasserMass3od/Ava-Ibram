@@ -18,7 +18,7 @@ create table if not exists branches (
 --       priest = كاهن أمين مساعد (قراءة بس)
 create table if not exists servants (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid not null references branches(id),
+  branch_id uuid references branches(id), -- المالك مالوش فرع
   name text not null,
   birth_date date,
   college text,
@@ -27,7 +27,7 @@ create table if not exists servants (
   graduated boolean not null default false,
   phone text,
   role text not null default 'servant'
-    check (role in ('servant', 'branch_admin', 'service_admin', 'priest')),
+    check (role in ('owner', 'servant', 'branch_admin', 'service_admin', 'priest')),
   username text not null,
   password_hash text not null,
   password_salt text not null,
@@ -39,11 +39,15 @@ create table if not exists servants (
 );
 create unique index if not exists servants_username_key on servants (lower(username));
 create index if not exists servants_branch_idx on servants (branch_id);
+-- أمين خدمة واحد شغّال لكل فرع
+create unique index if not exists servants_one_admin_per_branch
+  on servants (branch_id)
+  where role = 'branch_admin' and is_active;
 
 -- ٣. المكان (الشقة)
 create table if not exists places (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid not null references branches(id),
+  branch_id uuid references branches(id), -- المالك مالوش فرع
   address text not null,
   floor text,
   apartment_no text,
@@ -83,7 +87,7 @@ create index if not exists people_place_idx on people (place_id);
 -- ٥. حملة الافتقاد
 create table if not exists campaigns (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid not null references branches(id),
+  branch_id uuid references branches(id), -- المالك مالوش فرع
   name text not null,
   starts_on date not null,
   ends_on date not null,

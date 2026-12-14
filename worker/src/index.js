@@ -138,6 +138,45 @@ export async function handle(request, env, sql, now = new Date()) {
       return json({ servants }, 200, cors);
     }
 
+    // ---------- المالك ----------
+    if (path === '/api/owner/overview' && request.method === 'GET') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      const overview = await repo.ownerOverview(sql);
+      const branches = await repo.listBranchesWithStats(sql);
+      return json({ overview, branches }, 200, cors);
+    }
+
+    if (path === '/api/owner/branches' && request.method === 'GET') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      return json({ branches: await repo.listBranchesWithStats(sql) }, 200, cors);
+    }
+
+    if (path === '/api/owner/branches' && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      const body = await readJson(request);
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+      if (!name) return json({ error: 'missing_name' }, 400, cors);
+      const branch = await repo.createBranch(sql, {
+        name,
+        responsibleName: typeof body.responsible_name === 'string' ? body.responsible_name.trim() : null,
+        phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+      });
+      if (!branch) return json({ error: 'server_error' }, 500, cors);
+      return json({ branch }, 201, cors);
+    }
+
+    m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admin$/);
+    if (m && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      return await setBranchAdmin(request, sql, user, m[1], cors);
+    }
+
+    // ---------- أمين الفرع / المالك ----------
+    if (path.startsWith('/api/admin/')) {
+      if (!ADMIN_ROLES_ALL.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+      return await adminRoutes(request, sql, user, url, path, cors);
+    }
+
     return json({ error: 'not_found' }, 404, cors);
   } catch (err) {
     console.error('api_error', err && err.message ? err.message : 'unknown');
@@ -183,9 +222,28 @@ function publicUser(user) {
   };
 }
 
-// service_admin بيشوف كل الفروع (null)، والباقي على فرعه
+const ADMIN_ROLES_ALL = new Set(['owner', 'service_admin', 'branch_admin']);
+
+// المالك وأمين الخدمة بيشوفوا كل الفروع (null)، أمين الفرع والخدام على فرعهم
 function branchScope(user) {
-  return user.role === 'service_admin' ? null : user.branch_id;
+  if (user.role === 'owner' || user.role === 'service_admin') return null;
+  return user.branch_id;
+}
+
+// الفرع اللي الطلب بيتنفذ عليه: أمين الفرع مقفول على فرعه، المالك بيختار
+function targetBranch(user, url, body) {
+  if (user.role === 'branch_admin') return user.branch_id;
+  const raw = (body && body.branch_id) || (url && url.searchParams.get('branch_id')) || null;
+  return raw && isUuid(raw) ? raw : null;
+}
+
+function tempPassword() {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (const b of bytes) out += alphabet[b % alphabet.length];
+  return out;
 }
 
 
@@ -477,4 +535,204 @@ async function assignPlace(request, sql, user, cors) {
   });
   if (!assignment) return json({ error: 'not_allowed' }, 400, cors);
   return json({ assignment }, 201, cors);
+}
+
+// ================= إدارة الفروع والخدام (المالك وأمين الفرع) =================
+
+async function setBranchAdmin(request, sql, user, branchId, cors) {
+  if (!isUuid(branchId)) return json({ error: 'not_found' }, 404, cors);
+  const branch = await repo.getBranch(sql, branchId);
+  if (!branch) return json({ error: 'not_found' }, 404, cors);
+
+  const body = await readJson(request);
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+  const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
+  if (!name || !username) return json({ error: 'missing_name' }, 400, cors);
+  if (await repo.usernameTaken(sql, username)) return json({ error: 'username_taken' }, 409, cors);
+
+  const password = typeof body.password === 'string' && body.password.length >= 8 ? body.password : tempPassword();
+  const salt = randomSalt();
+  const hash = await hashPassword(password, salt, DEFAULT_ITERATIONS);
+
+  const previous = await repo.activeBranchAdmin(sql, branchId);
+  await repo.deactivateBranchAdmins(sql, branchId);
+
+  const admin = await repo.insertServant(sql, {
+    branchId,
+    name,
+    role: 'branch_admin',
+    username,
+    passwordHash: hash,
+    salt,
+    iterations: DEFAULT_ITERATIONS,
+    phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+    mustChange: true,
+  });
+  if (!admin) return json({ error: 'server_error' }, 500, cors);
+
+  return json(
+    {
+      admin: { id: admin.id, name: admin.name, username: admin.username },
+      previous_admin: previous ? { id: previous.id, name: previous.name } : null,
+      temp_password: password,
+    },
+    201,
+    cors,
+  );
+}
+
+async function adminRoutes(request, sql, user, url, path, cors) {
+  const scope = branchScope(user);
+
+  if (path === '/api/admin/servants' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    return json({ servants: await repo.listBranchServants(sql, branchId) }, 200, cors);
+  }
+
+  if (path === '/api/admin/servants' && request.method === 'POST') {
+    const body = await readJson(request);
+    const branchId = targetBranch(user, url, body);
+    if (!branchId) return json({ error: 'missing_branch' }, 400, cors);
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
+    if (!name || !username) return json({ error: 'missing_name' }, 400, cors);
+    if (await repo.usernameTaken(sql, username)) return json({ error: 'username_taken' }, 409, cors);
+
+    const password = typeof body.password === 'string' && body.password.length >= 8 ? body.password : tempPassword();
+    const salt = randomSalt();
+    const hash = await hashPassword(password, salt, DEFAULT_ITERATIONS);
+    const created = await repo.insertServant(sql, {
+      branchId,
+      name,
+      role: 'servant',
+      username,
+      passwordHash: hash,
+      salt,
+      iterations: DEFAULT_ITERATIONS,
+      phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+      mustChange: true,
+    });
+    if (!created) return json({ error: 'server_error' }, 500, cors);
+    return json(
+      { servant: { id: created.id, name: created.name, username: created.username }, temp_password: password },
+      201,
+      cors,
+    );
+  }
+
+  let m = path.match(/^\/api\/admin\/servants\/([^/]+)\/active$/);
+  if (m && request.method === 'POST') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const body = await readJson(request);
+    const active = body.active !== false;
+    const row = await repo.setServantActive(sql, m[1], active, scope);
+    if (!row) return json({ error: 'not_found' }, 404, cors);
+    return json({ servant: row }, 200, cors);
+  }
+
+  m = path.match(/^\/api\/admin\/servants\/([^/]+)\/password$/);
+  if (m && request.method === 'POST') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const target = await repo.servantBranch(sql, m[1]);
+    if (!target || (scope && target.branch_id !== scope)) return json({ error: 'not_found' }, 404, cors);
+    const password = tempPassword();
+    const salt = randomSalt();
+    const hash = await hashPassword(password, salt, DEFAULT_ITERATIONS);
+    const updated = await repo.updatePassword(sql, m[1], hash, salt, DEFAULT_ITERATIONS);
+    if (!updated) return json({ error: 'server_error' }, 500, cors);
+    return json({ temp_password: password }, 200, cors);
+  }
+
+  if (path === '/api/admin/campaigns' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    return json({ campaigns: await repo.listCampaignsAll(sql, branchId) }, 200, cors);
+  }
+
+  if (path === '/api/admin/places' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    return json({ places: await repo.listBranchPlaces(sql, branchId) }, 200, cors);
+  }
+
+  if (path === '/api/admin/places' && request.method === 'POST') {
+    const body = await readJson(request);
+    const branchId = targetBranch(user, url, body);
+    if (!branchId) return json({ error: 'missing_branch' }, 400, cors);
+    const address = typeof body.address === 'string' ? body.address.trim().slice(0, 200) : '';
+    if (!address) return json({ error: 'missing_address' }, 400, cors);
+    const lat = body.lat == null ? null : Number(body.lat);
+    const lon = body.lon == null ? null : Number(body.lon);
+    const place = await repo.createPlace(sql, {
+      branchId,
+      address,
+      floor: typeof body.floor === 'string' ? body.floor.trim() : null,
+      apartmentNo: typeof body.apartment_no === 'string' ? body.apartment_no.trim() : null,
+      lat: Number.isFinite(lat) ? lat : null,
+      lon: Number.isFinite(lon) ? lon : null,
+      notes: typeof body.notes === 'string' ? body.notes.trim() : null,
+    });
+    if (!place) return json({ error: 'server_error' }, 500, cors);
+    return json({ place }, 201, cors);
+  }
+
+  m = path.match(/^\/api\/admin\/places\/([^/]+)\/people$/);
+  if (m && request.method === 'POST') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const branch = await repo.placeBranch(sql, m[1]);
+    if (!branch || (scope && branch !== scope)) return json({ error: 'not_found' }, 404, cors);
+    const body = await readJson(request);
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+    if (!name) return json({ error: 'missing_name' }, 400, cors);
+    const person = await repo.addPerson(sql, {
+      placeId: m[1],
+      name,
+      phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+      college: typeof body.college === 'string' ? body.college.trim() : null,
+      studyYear: typeof body.study_year === 'string' ? body.study_year.trim() : null,
+      town: typeof body.town === 'string' ? body.town.trim() : null,
+      relation: typeof body.relation === 'string' ? body.relation.trim() : null,
+    });
+    if (!person) return json({ error: 'server_error' }, 500, cors);
+    return json({ person }, 201, cors);
+  }
+
+  if (path === '/api/admin/visits' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    const campaignId = url.searchParams.get('campaign_id');
+    const limit = Number(url.searchParams.get('limit') || 200);
+    const visits = await repo.visitLog(sql, {
+      branchId,
+      campaignId: isUuid(campaignId) ? campaignId : null,
+      limit,
+    });
+    return json({ visits }, 200, cors);
+  }
+
+  if (path === '/api/admin/attendance' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    const day = url.searchParams.get('day') || todayInCairo(new Date());
+    if (!DATE_RE.test(day)) return json({ error: 'bad_dates' }, 400, cors);
+    return json({ day, rows: await repo.attendanceForDay(sql, { branchId, day }) }, 200, cors);
+  }
+
+  if (path === '/api/admin/attendance' && request.method === 'POST') {
+    const body = await readJson(request);
+    const servantId = body.servant_id;
+    const day = body.day || todayInCairo(new Date());
+    const status = body.status;
+    if (!isUuid(servantId) || !DATE_RE.test(String(day))) return json({ error: 'bad_request' }, 400, cors);
+    if (!['present', 'absent', 'excused'].includes(status)) return json({ error: 'bad_status' }, 400, cors);
+    const target = await repo.servantBranch(sql, servantId);
+    if (!target || (scope && target.branch_id !== scope)) return json({ error: 'not_found' }, 404, cors);
+    const row = await repo.upsertAttendance(sql, {
+      servantId,
+      day,
+      status,
+      recordedBy: user.id,
+      note: typeof body.note === 'string' ? body.note.trim().slice(0, 300) : null,
+    });
+    if (!row) return json({ error: 'server_error' }, 500, cors);
+    return json({ attendance: row }, 200, cors);
+  }
+
+  return json({ error: 'not_found' }, 404, cors);
 }
