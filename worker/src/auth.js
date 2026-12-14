@@ -24,7 +24,9 @@ export function randomSalt(bytes = 16) {
   return toB64url(b);
 }
 
-export const DEFAULT_ITERATIONS = 210000;
+// Cloudflare Workers بيرفض PBKDF2 بأكتر من 100٬000 تكرار، فده الحد الأقصى عندنا
+export const MAX_ITERATIONS = 100000;
+export const DEFAULT_ITERATIONS = MAX_ITERATIONS;
 
 export async function hashPassword(password, saltB64, iterations = DEFAULT_ITERATIONS) {
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);

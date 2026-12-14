@@ -7,9 +7,9 @@ insert into branches (id, name, responsible_name, phone) values
   ('11111111-1111-4111-8111-111111111111', 'فرع تجريبي — الجيزة', 'أمين تجريبي', '01000000000');
 
 insert into servants (id, branch_id, name, role, username, password_hash, password_salt, password_iterations, must_change_password, phone) values
-  ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-111111111111', 'أمين الخدمة (تجريبي)', 'service_admin', 'admin', 'a7Q2ssuCXbTbIN0SrK0a-SahS38ySr0PCZpwCSPoeDY', 'YWRtaW4tZGVtby1zYWx0MQ', 210000, false, '01000000000'),
-  ('22222222-2222-4222-8222-000000000002', '11111111-1111-4111-8111-111111111111', 'مينا جرجس (تجريبي)', 'servant', 'mina', 'diJ6QSBQ2f_r-h0oPDokDCRkd9oojVgraxX1CUfB7J0', 'bWluYS1kZW1vLXNhbHQwMQ', 210000, false, '01000000002'),
-  ('22222222-2222-4222-8222-000000000003', '11111111-1111-4111-8111-111111111111', 'بيتر سامي (تجريبي)', 'servant', 'peter', '-Fot1rLC3AQKlnWhmHruCUs5ffvuQu1JN9Bb2F39X9Q', 'cGV0ZXItZGVtby1zYWx0MQ', 210000, false, '01000000003');
+  ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-111111111111', 'أمين الخدمة (تجريبي)', 'service_admin', 'admin', 'h5oIMtUAAu-Sjmey_9YDHVkc8iMOD9HZ3QiLFRVs2TY', 'YWRtaW4tZGVtby1zYWx0MQ', 100000, false, '01000000000'),
+  ('22222222-2222-4222-8222-000000000002', '11111111-1111-4111-8111-111111111111', 'مينا جرجس (تجريبي)', 'servant', 'mina', 'pbOVFzWQH84vibsAff7D1nv7C5a9-v4_j0As1ZceirU', 'bWluYS1kZW1vLXNhbHQwMQ', 100000, false, '01000000002'),
+  ('22222222-2222-4222-8222-000000000003', '11111111-1111-4111-8111-111111111111', 'بيتر سامي (تجريبي)', 'servant', 'peter', 'ji4WbgUY7S3JK2HbPUOTpQrTyTLQXO7x-3CyV6uVtts', 'cGV0ZXItZGVtby1zYWx0MQ', 100000, false, '01000000003');
 
 insert into places (id, branch_id, address, floor, apartment_no, lat, lon, accuracy_m, notes) values
   ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-111111111111', 'شقة تجريبية ١ — شارع النموذج', '٢', '٣', 30.03831, 31.20891, 25, 'شقة وهمية للاختبار'),

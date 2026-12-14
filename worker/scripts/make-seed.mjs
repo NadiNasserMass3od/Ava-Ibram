@@ -2,7 +2,7 @@
 // التشغيل: npm run seed
 import { pbkdf2Sync } from 'node:crypto';
 
-const ITERATIONS = 210000;
+const ITERATIONS = 100000; // Cloudflare Workers بيرفض أكتر من كده
 
 const toB64url = (buf) => Buffer.from(buf).toString('base64url');
 const hash = (password, saltB64) =>

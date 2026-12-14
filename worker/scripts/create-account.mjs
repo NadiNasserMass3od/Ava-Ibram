@@ -36,7 +36,7 @@ if (!['servant', 'branch_admin', 'service_admin', 'priest'].includes(role)) {
   process.exit(1);
 }
 
-const iterations = 210000;
+const iterations = 100000; // الحد الأقصى على Cloudflare Workers
 const salt = randomBytes(16).toString('base64url');
 const hash = pbkdf2Sync(password, Buffer.from(salt, 'base64url'), iterations, 32, 'sha256').toString('base64url');
 
