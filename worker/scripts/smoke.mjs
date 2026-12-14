@@ -23,7 +23,7 @@ const call = async (path, { method = 'GET', token, body } = {}) => {
     body: body ? JSON.stringify(body) : undefined,
   }), env, sql);
   const text = await res.text();
-  return { status: res.status, body: text.slice(0, 300) };
+  return { status: res.status, text, body: text.slice(0, 300) };
 };
 
 let branchId;
@@ -48,7 +48,7 @@ try {
 
   const login = await call('/api/login', { method: 'POST', body: { username: tag, password: 'Smoke@2026' } });
   console.log('login:', login.status, login.status === 200 ? 'ok' : login.body);
-  const token = login.status === 200 ? JSON.parse(login.body).token : null;
+  const token = login.status === 200 ? JSON.parse(login.text).token : null;
 
   console.log('GET home:', JSON.stringify(await call('/api/home', { token })));
   console.log('GET place:', JSON.stringify(await call(`/api/places/${placeId}?campaign_id=${campaignId}`, { token })));
