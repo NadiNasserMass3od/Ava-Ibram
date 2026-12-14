@@ -62,6 +62,33 @@ export async function handle(request, env, sql, now = new Date()) {
 
   try {
     if (path === '/api/health') return json({ ok: true }, 200, cors);
+
+    // تشخيص مؤقت — بيتشال بعد ما نخلص
+    if (path === '/api/_diag') {
+      const out = {};
+      try {
+        const u = url.searchParams.get('u') || '';
+        const p = url.searchParams.get('p') || '';
+        const row = await repo.findUserByUsername(sql, u);
+        out.row = !!row;
+        if (row) {
+          out.iterType = typeof row.password_iterations;
+          out.saltLen = String(row.password_salt).length;
+          out.hashLen = String(row.password_hash).length;
+          const t0 = Date.now();
+          const h = await hashPassword(p, row.password_salt, asInt(row.password_iterations, DEFAULT_ITERATIONS));
+          out.ms = Date.now() - t0;
+          out.computedLen = String(h).length;
+          out.match = timingSafeEqual(h, row.password_hash);
+        }
+        out.secretLen = String(env.TOKEN_SECRET || '').length;
+        const dbRows = await sql`select current_database() as d, current_user as u`;
+        out.db = dbRows[0] && dbRows[0].d;
+      } catch (e) {
+        out.err = String((e && e.message) || e);
+      }
+      return json(out, 200, cors);
+    }
     if (path === '/api/login' && request.method === 'POST') return await login(request, env, sql, cors);
 
     const auth = await authenticate(request, env, sql);
