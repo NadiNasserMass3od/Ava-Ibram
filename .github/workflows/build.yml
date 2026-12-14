@@ -152,6 +152,26 @@ jobs:
           echo "servants: $(psql "$URL" -tAc 'select count(*) from servants')"
           psql "$URL" -tAc "select username, role, is_active, left(password_hash, 8) from servants order by username"
 
+      - name: Types diagnostic (temporary)
+        if: env.HAS_DB == 'true'
+        working-directory: worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          npm install --silent
+          node -e "
+            import('./src/repo.js').then(async (repo) => {
+              const { neon } = await import('@neondatabase/serverless');
+              const sql = neon(process.env.DATABASE_URL);
+              const row = await repo.findUserByUsername(sql, 'mina');
+              if (!row) { console.log('NO ROW'); return; }
+              console.log('iter:', typeof row.password_iterations, JSON.stringify(row.password_iterations));
+              console.log('active:', typeof row.is_active, JSON.stringify(row.is_active));
+              console.log('tokenver:', typeof row.token_version, JSON.stringify(row.token_version));
+              console.log('saltlen:', String(row.password_salt).length, 'hashlen:', String(row.password_hash).length);
+            }).catch((e) => console.log('ERR', e.message));
+          "
+
       - name: Deploy Cloudflare Worker
         if: env.HAS_CF == 'true'
         working-directory: worker

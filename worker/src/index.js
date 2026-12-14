@@ -187,6 +187,17 @@ function branchScope(user) {
   return user.role === 'service_admin' ? null : user.branch_id;
 }
 
+
+// الدريفر بيرجّع بعض القيم نص أو رقم حسب النوع/الإصدار، فبنطبّعها هنا
+function asInt(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : fallback;
+}
+
+function isTrue(value) {
+  return value === true || value === 't' || value === 'true' || value === 1 || value === '1';
+}
+
 function isUuid(value) {
   return typeof value === 'string' && UUID_RE.test(value);
 }
@@ -208,8 +219,8 @@ async function authenticate(request, env, sql) {
   const payload = await verifyToken(match[1], env.TOKEN_SECRET);
   if (!payload) return { ok: false };
   const user = await repo.getServant(sql, payload.sub);
-  if (!user || !user.is_active) return { ok: false };
-  if (user.token_version !== payload.ver) return { ok: false };
+  if (!user || !isTrue(user.is_active)) return { ok: false };
+  if (asInt(user.token_version, -1) !== asInt(payload.ver, -2)) return { ok: false };
   return { ok: true, user };
 }
 
@@ -229,13 +240,13 @@ async function login(request, env, sql, cors) {
 
   const row = await repo.findUserByUsername(sql, username);
   // نفس الرد في كل الحالات عشان مايتعرفش مين موجود ومين لأ
-  if (!row || !row.is_active) {
+  if (!row || !isTrue(row.is_active)) {
     await hashPassword(password, randomSalt(), 1000); // تأخير بسيط بدل ما نرجع بسرعة
     return json({ error: 'invalid_credentials' }, 401, cors);
   }
   let hash;
   try {
-    hash = await hashPassword(password, row.password_salt, row.password_iterations || DEFAULT_ITERATIONS);
+    hash = await hashPassword(password, row.password_salt, asInt(row.password_iterations, DEFAULT_ITERATIONS));
   } catch {
     return json({ error: 'invalid_credentials' }, 401, cors);
   }
@@ -257,7 +268,7 @@ async function changePassword(request, env, sql, user, cors) {
   if (!row) return json({ error: 'unauthorized' }, 401, cors);
   let hash;
   try {
-    hash = await hashPassword(current, row.password_salt, row.password_iterations || DEFAULT_ITERATIONS);
+    hash = await hashPassword(current, row.password_salt, asInt(row.password_iterations, DEFAULT_ITERATIONS));
   } catch {
     return json({ error: 'invalid_credentials' }, 401, cors);
   }
