@@ -133,6 +133,14 @@ jobs:
           esac
           psql "$URL" -v ON_ERROR_STOP=1 -f db/schema.sql
 
+      - name: Seed demo data (temporary)
+        if: env.HAS_DB == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          URL="$(printf '%s' "$DATABASE_URL" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
+          psql "$URL" -v ON_ERROR_STOP=1 -f db/seed.sql
+
       - name: Deploy Cloudflare Worker
         if: env.HAS_CF == 'true'
         working-directory: worker
