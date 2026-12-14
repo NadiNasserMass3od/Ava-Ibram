@@ -165,6 +165,17 @@ jobs:
           npm install --silent
           node scripts/ensure-owner.mjs
 
+      - name: Smoke test (once, لو db/SMOKE موجود)
+        if: env.HAS_DB == 'true'
+        working-directory: worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
+        run: |
+          if [ ! -f ../db/SMOKE ]; then echo "مفيش smoke"; exit 0; fi
+          npm install --silent
+          node scripts/smoke.mjs
+
       - name: Deploy Cloudflare Worker
         if: env.HAS_CF == 'true'
         working-directory: worker
