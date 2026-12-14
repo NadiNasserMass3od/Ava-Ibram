@@ -148,6 +148,13 @@ jobs:
           if [ -n "$CLEAN_DB" ]; then echo "$CLEAN_DB" | npx wrangler secret put DATABASE_URL; fi
           if [ -n "$TOKEN_SECRET" ]; then printf '%s' "$TOKEN_SECRET" | npx wrangler secret put TOKEN_SECRET; fi
 
+      - name: Download built web
+        if: env.HAS_CF == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: anba-abram-web
+          path: app/build/web
+
       - name: Deploy web to Cloudflare Pages
         if: env.HAS_CF == 'true'
         env:

@@ -8,4 +8,4 @@ compatibility_date = "2026-01-01"
 #   npx wrangler secret put TOKEN_SECRET
 [vars]
 # الدومينات اللي مسموح لها تكلم الـAPI (الموقع بتاع الـPWA و localhost للتطوير)
-ALLOWED_ORIGINS = "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000"
+ALLOWED_ORIGINS = "http://localhost:8080,http://127.0.0.1:8080,https://anba-abram.pages.dev"
