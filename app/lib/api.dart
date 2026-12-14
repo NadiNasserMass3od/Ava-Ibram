@@ -1,0 +1,87 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'config.dart';
+
+class ApiException implements Exception {
+  ApiException(this.status, this.code);
+  final int status;
+  final String code;
+
+  String get message {
+    switch (code) {
+      case 'invalid_credentials':
+        return 'اليوزر أو كلمة السر غلط';
+      case 'password_change_required':
+        return 'لازم تغيّر كلمة السر الأول';
+      case 'campaign_closed':
+        return 'الحملة اتقفلت، ماينفعش تتسجل زيارة';
+      case 'campaign_ended':
+        return 'الحملة خلص تاريخها، كلّم أمين الخدمة يمددها';
+      case 'not_found':
+        return 'مفيش بيانات للطلب ده';
+      case 'unauthorized':
+        return 'الجلسة خلصت، ادخل تاني';
+      case 'weak_password':
+        return 'كلمة السر الجديدة لازم ٨ حروف على الأقل';
+      case 'not_assigned':
+        return 'المكان ده مش مسند لحد';
+      case 'network':
+        return 'مفيش نت أو السيرفر مش شغال';
+      case 'location_off':
+        return 'خدمة الموقع مقفولة في الموبايل. افتحها وجرب تاني';
+      case 'location_denied':
+        return 'محتاج إذن الموقع عشان أحفظ مكان الشقة';
+      default:
+        return 'حصلت مشكلة، جرّب تاني';
+    }
+  }
+
+  @override
+  String toString() => 'ApiException($status, $code)';
+}
+
+class Api {
+  Api({this.token});
+
+  String? token;
+  final http.Client _client = http.Client();
+
+  Future<Map<String, dynamic>> get(String path) => _send('GET', path);
+
+  Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) => _send('POST', path, body: body);
+
+  Future<Map<String, dynamic>> _send(String method, String path, {Map<String, dynamic>? body}) async {
+    final uri = Uri.parse('${AppConfig.apiBase}$path');
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token != null && token!.isNotEmpty) headers['Authorization'] = 'Bearer $token';
+
+    http.Response res;
+    try {
+      if (method == 'GET') {
+        res = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+      } else {
+        res = await _client
+            .post(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}))
+            .timeout(const Duration(seconds: 20));
+      }
+    } catch (_) {
+      throw ApiException(0, 'network');
+    }
+
+    final text = utf8.decode(res.bodyBytes);
+    dynamic decoded;
+    try {
+      decoded = text.isEmpty ? null : jsonDecode(text);
+    } catch (_) {
+      decoded = null;
+    }
+
+    if (res.statusCode >= 400) {
+      final code = (decoded is Map && decoded['error'] is String) ? decoded['error'] as String : 'server_error';
+      throw ApiException(res.statusCode, code);
+    }
+    return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+  }
+}

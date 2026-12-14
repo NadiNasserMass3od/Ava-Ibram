@@ -1,0 +1,213 @@
+int _int(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+
+class User {
+  User({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.branchName,
+    this.phone,
+    this.mustChangePassword = false,
+  });
+
+  final String id;
+  final String name;
+  final String role;
+  final String branchName;
+  final String? phone;
+  final bool mustChangePassword;
+
+  bool get isAdmin => role == 'service_admin' || role == 'branch_admin';
+
+  String get roleLabel {
+    switch (role) {
+      case 'service_admin':
+        return 'أمين الخدمة';
+      case 'branch_admin':
+        return 'أمين فرع';
+      case 'priest':
+        return 'كاهن أمين مساعد';
+      default:
+        return 'خادم';
+    }
+  }
+
+  factory User.fromJson(Map<String, dynamic> j) => User(
+        id: '${j['id']}',
+        name: '${j['name'] ?? ''}',
+        role: '${j['role'] ?? 'servant'}',
+        branchName: '${j['branch_name'] ?? ''}',
+        phone: j['phone'] as String?,
+        mustChangePassword: j['must_change_password'] == true,
+      );
+}
+
+class Campaign {
+  Campaign({
+    required this.id,
+    required this.name,
+    required this.startsOn,
+    required this.endsOn,
+    required this.placesTotal,
+    required this.placesDone,
+    required this.placesLeft,
+    required this.percent,
+    this.servantsCount = 0,
+    this.ended = false,
+    this.visitsOpen = true,
+  });
+
+  final String id;
+  final String name;
+  final String startsOn;
+  final String endsOn;
+  final int placesTotal;
+  final int placesDone;
+  final int placesLeft;
+  final int percent;
+  final int servantsCount;
+  final bool ended;
+  final bool visitsOpen;
+
+  factory Campaign.fromJson(Map<String, dynamic> j) => Campaign(
+        id: '${j['id']}',
+        name: '${j['name'] ?? ''}',
+        startsOn: '${j['starts_on'] ?? ''}'.split('T').first,
+        endsOn: '${j['ends_on'] ?? ''}'.split('T').first,
+        placesTotal: _int(j['places_total']),
+        placesDone: _int(j['places_done']),
+        placesLeft: _int(j['places_left']),
+        percent: _int(j['percent']),
+        servantsCount: _int(j['servants_count']),
+        ended: j['ended'] == true,
+        visitsOpen: j['visits_open'] != false,
+      );
+}
+
+class PlaceSummary {
+  PlaceSummary({
+    required this.id,
+    required this.address,
+    this.floor,
+    this.apartmentNo,
+    required this.peopleCount,
+    required this.done,
+    this.servantName,
+    this.companions,
+  });
+
+  final String id;
+  final String address;
+  final String? floor;
+  final String? apartmentNo;
+  final int peopleCount;
+  final bool done;
+  final String? servantName;
+  final String? companions;
+
+  factory PlaceSummary.fromJson(Map<String, dynamic> j) => PlaceSummary(
+        id: '${j['id']}',
+        address: '${j['address'] ?? ''}',
+        floor: j['floor'] as String?,
+        apartmentNo: j['apartment_no'] as String?,
+        peopleCount: _int(j['people_count']),
+        done: j['done'] == true || j['visited_at'] != null,
+        servantName: j['servant_name'] as String?,
+        companions: j['companions'] as String?,
+      );
+}
+
+class Person {
+  Person({required this.id, required this.name, this.phone});
+  final String id;
+  final String name;
+  final String? phone;
+
+  factory Person.fromJson(Map<String, dynamic> j) =>
+      Person(id: '${j['id']}', name: '${j['name'] ?? ''}', phone: j['phone'] as String?);
+}
+
+class VisitInfo {
+  VisitInfo({this.visitedAt, this.notes, this.present = const []});
+  final String? visitedAt;
+  final String? notes;
+  final List<String> present;
+
+  factory VisitInfo.fromJson(Map<String, dynamic> j) => VisitInfo(
+        visitedAt: j['visited_at'] as String?,
+        notes: j['notes'] as String?,
+        present: (j['present'] is List) ? (j['present'] as List).map((e) => '$e').toList() : const [],
+      );
+}
+
+class PlaceDetail {
+  PlaceDetail({
+    required this.id,
+    required this.address,
+    this.floor,
+    this.apartmentNo,
+    this.lat,
+    this.lon,
+    this.accuracyM,
+    this.notes,
+    this.assignmentId,
+    this.servantName,
+    required this.people,
+    this.lastVisit,
+    required this.campaignName,
+    required this.campaignStatus,
+    this.companions,
+    this.campaignEnded = false,
+    this.visitsOpen = true,
+  });
+
+  final String id;
+  final String address;
+  final String? floor;
+  final String? apartmentNo;
+  final double? lat;
+  final double? lon;
+  final double? accuracyM;
+  final String? notes;
+  final String? assignmentId;
+  final String? servantName;
+  final List<Person> people;
+  final VisitInfo? lastVisit;
+  final String campaignName;
+  final String campaignStatus;
+  final String? companions;
+  final bool campaignEnded;
+  final bool visitsOpen;
+
+  bool get hasLocation => lat != null && lon != null;
+  bool get isAssigned => assignmentId != null;
+
+  /// التسجيل مفتوح طول ما الحملة مفتوحة وتاريخها ماعدّاش
+  bool get campaignOpen => campaignStatus == 'open' && !campaignEnded;
+
+  factory PlaceDetail.fromJson(Map<String, dynamic> j) {
+    final place = (j['place'] as Map).cast<String, dynamic>();
+    final campaign = (j['campaign'] as Map).cast<String, dynamic>();
+    return PlaceDetail(
+      id: '${place['id']}',
+      address: '${place['address'] ?? ''}',
+      floor: place['floor'] as String?,
+      apartmentNo: place['apartment_no'] as String?,
+      lat: place['lat'] == null ? null : (place['lat'] as num).toDouble(),
+      lon: place['lon'] == null ? null : (place['lon'] as num).toDouble(),
+      accuracyM: place['accuracy_m'] == null ? null : (place['accuracy_m'] as num).toDouble(),
+      notes: place['notes'] as String?,
+      assignmentId: place['assignment_id'] as String?,
+      servantName: place['servant_name'] as String?,
+      people: ((j['people'] as List?) ?? const [])
+          .map((e) => Person.fromJson((e as Map).cast<String, dynamic>()))
+          .toList(),
+      lastVisit: j['last_visit'] == null ? null : VisitInfo.fromJson((j['last_visit'] as Map).cast<String, dynamic>()),
+      campaignName: '${campaign['name'] ?? ''}',
+      campaignStatus: '${campaign['status'] ?? ''}',
+      companions: place['companions'] as String?,
+      campaignEnded: campaign['ended'] == true,
+      visitsOpen: campaign['visits_open'] != false,
+    );
+  }
+}

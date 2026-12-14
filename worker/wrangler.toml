@@ -1,0 +1,11 @@
+name = "anba-abram-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# مفيش أي سر في الملف ده. الأسرار بتتحط كـ secrets:
+#   DATABASE_URL · TOKEN_SECRET (وبتتظبط أوتوماتيك من GitHub Actions لو موجودة هناك)
+#   npx wrangler secret put DATABASE_URL
+#   npx wrangler secret put TOKEN_SECRET
+[vars]
+# الدومينات اللي مسموح لها تكلم الـAPI (الموقع بتاع الـPWA و localhost للتطوير)
+ALLOWED_ORIGINS = "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000"

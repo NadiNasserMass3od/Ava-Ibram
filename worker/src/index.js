@@ -1,0 +1,468 @@
+import { makeSql } from './db.js';
+import {
+  DEFAULT_ITERATIONS,
+  hashPassword,
+  randomSalt,
+  signToken,
+  timingSafeEqual,
+  verifyToken,
+} from './auth.js';
+import * as repo from './repo.js';
+
+const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+const ADMIN_ROLES = new Set(['service_admin', 'branch_admin']);
+const RECORD_ROLES = new Set(['servant', 'branch_admin']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// تاريخ النهارده في القاهرة، عشان الحملة تتقفل بتوقيت الخدمة مش بتوقيت السيرفر
+function todayInCairo(now) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+// التاريخ ممكن يرجع string أو Date حسب الدريفر
+function dateOnly(value) {
+  if (value == null) return null;
+  if (typeof value === 'string') return value.slice(0, 10);
+  try {
+    return new Date(value).toISOString().slice(0, 10);
+  } catch {
+    return null;
+  }
+}
+
+function campaignView(c, today) {
+  const endsOn = dateOnly(c.ends_on);
+  const ended = endsOn != null && endsOn < today;
+  return { ...c, ends_on: endsOn, ended, visits_open: c.status === 'open' && !ended };
+}
+
+export default {
+  async fetch(request, env) {
+    return await handle(request, env, makeSql(env));
+  },
+};
+
+export async function handle(request, env, sql, now = new Date()) {
+  const cors = corsHeaders(request, env);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return json({ error: 'bad_request' }, 400, cors);
+  }
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+
+  try {
+    if (path === '/api/health') return json({ ok: true }, 200, cors);
+    if (path === '/api/login' && request.method === 'POST') return await login(request, env, sql, cors);
+
+    const auth = await authenticate(request, env, sql);
+    if (!auth.ok) return json({ error: 'unauthorized' }, 401, cors);
+    const user = auth.user;
+
+    // حساب بكلمة سر مؤقتة مايشوفش داتا غير بياناته، لازم يغيرها الأول
+    if (user.must_change_password && path !== '/api/me' && path !== '/api/password') {
+      return json({ error: 'password_change_required' }, 403, cors);
+    }
+
+    if (path === '/api/me' && request.method === 'GET') {
+      return json({ user: publicUser(user) }, 200, cors);
+    }
+
+    if (path === '/api/password' && request.method === 'POST') {
+      return await changePassword(request, env, sql, user, cors);
+    }
+
+    if ((path === '/api/home' || path === '/api/campaigns') && request.method === 'GET') {
+      const campaigns = await campaignsFor(sql, user, todayInCairo(now));
+      return json({ user: publicUser(user), campaigns }, 200, cors);
+    }
+
+    if (path === '/api/campaigns' && request.method === 'POST') {
+      if (!ADMIN_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+      return await createCampaign(request, sql, user, cors);
+    }
+
+    let m = path.match(/^\/api\/campaigns\/([^/]+)\/extend$/);
+    if (m && request.method === 'POST') {
+      if (!ADMIN_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+      return await extendCampaign(request, sql, user, m[1], todayInCairo(now), cors);
+    }
+
+    m = path.match(/^\/api\/campaigns\/([^/]+)\/close$/);
+    if (m && request.method === 'POST') {
+      if (!ADMIN_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+      return await closeCampaign(sql, user, m[1], todayInCairo(now), cors);
+    }
+
+    m = path.match(/^\/api\/campaigns\/([^/]+)\/places$/);
+    if (m && request.method === 'GET') {
+      return await campaignPlaces(sql, user, m[1], todayInCairo(now), cors);
+    }
+
+    m = path.match(/^\/api\/places\/([^/]+)\/location$/);
+    if (m && request.method === 'POST') {
+      return await setLocation(request, sql, user, m[1], cors);
+    }
+
+    m = path.match(/^\/api\/places\/([^/]+)$/);
+    if (m && request.method === 'GET') {
+      return await placeDetail(sql, user, m[1], url, todayInCairo(now), cors);
+    }
+
+    if (path === '/api/places' && request.method === 'GET') {
+      return await placesList(sql, user, url, todayInCairo(now), cors);
+    }
+
+    if (path === '/api/visits' && request.method === 'POST') {
+      return await recordVisit(request, sql, user, todayInCairo(now), cors);
+    }
+
+    if (path === '/api/assignments' && request.method === 'POST') {
+      if (!ADMIN_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+      return await assignPlace(request, sql, user, cors);
+    }
+
+    if (path === '/api/servants' && request.method === 'GET') {
+      if (!ADMIN_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+      const servants = await repo.listServants(sql, branchScope(user));
+      return json({ servants }, 200, cors);
+    }
+
+    return json({ error: 'not_found' }, 404, cors);
+  } catch (err) {
+    console.error('api_error', err && err.message ? err.message : 'unknown');
+    return json({ error: 'server_error' }, 500, cors);
+  }
+}
+
+// ---------- helpers ----------
+
+function json(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+  });
+}
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const allowed = String(env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allow = allowed.includes('*') ? '*' : allowed.includes(origin) ? origin : '';
+  const headers = { Vary: 'Origin' };
+  if (allow) {
+    headers['Access-Control-Allow-Origin'] = allow;
+    headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Max-Age'] = '86400';
+  }
+  return headers;
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    branch_id: user.branch_id,
+    branch_name: user.branch_name,
+    phone: user.phone ?? null,
+    must_change_password: !!user.must_change_password,
+  };
+}
+
+// service_admin بيشوف كل الفروع (null)، والباقي على فرعه
+function branchScope(user) {
+  return user.role === 'service_admin' ? null : user.branch_id;
+}
+
+function isUuid(value) {
+  return typeof value === 'string' && UUID_RE.test(value);
+}
+
+async function readJson(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+async function authenticate(request, env, sql) {
+  const header = request.headers.get('Authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  if (!match) return { ok: false };
+  if (!env.TOKEN_SECRET) return { ok: false };
+  const payload = await verifyToken(match[1], env.TOKEN_SECRET);
+  if (!payload) return { ok: false };
+  const user = await repo.getServant(sql, payload.sub);
+  if (!user || !user.is_active) return { ok: false };
+  if (user.token_version !== payload.ver) return { ok: false };
+  return { ok: true, user };
+}
+
+async function issueToken(env, user) {
+  const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
+  const token = await signToken({ sub: user.id, ver: user.token_version, iat: Math.floor(Date.now() / 1000), exp }, env.TOKEN_SECRET);
+  return { token, expires_at: new Date(exp * 1000).toISOString() };
+}
+
+// ---------- auth ----------
+
+async function login(request, env, sql, cors) {
+  const body = await readJson(request);
+  const username = typeof body.username === 'string' ? body.username.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!username || !password) return json({ error: 'invalid_credentials' }, 401, cors);
+
+  const row = await repo.findUserByUsername(sql, username);
+  // نفس الرد في كل الحالات عشان مايتعرفش مين موجود ومين لأ
+  if (!row || !row.is_active) {
+    await hashPassword(password, randomSalt(), 1000); // تأخير بسيط بدل ما نرجع بسرعة
+    return json({ error: 'invalid_credentials' }, 401, cors);
+  }
+  let hash;
+  try {
+    hash = await hashPassword(password, row.password_salt, row.password_iterations || DEFAULT_ITERATIONS);
+  } catch {
+    return json({ error: 'invalid_credentials' }, 401, cors);
+  }
+  if (!timingSafeEqual(hash, row.password_hash)) {
+    return json({ error: 'invalid_credentials' }, 401, cors);
+  }
+
+  const token = await issueToken(env, row);
+  return json({ ...token, user: publicUser(row) }, 200, cors);
+}
+
+async function changePassword(request, env, sql, user, cors) {
+  const body = await readJson(request);
+  const current = typeof body.current_password === 'string' ? body.current_password : '';
+  const next = typeof body.new_password === 'string' ? body.new_password : '';
+  if (next.length < 8) return json({ error: 'weak_password' }, 400, cors);
+
+  const row = await repo.getServantAuth(sql, user.id);
+  if (!row) return json({ error: 'unauthorized' }, 401, cors);
+  let hash;
+  try {
+    hash = await hashPassword(current, row.password_salt, row.password_iterations || DEFAULT_ITERATIONS);
+  } catch {
+    return json({ error: 'invalid_credentials' }, 401, cors);
+  }
+  if (!timingSafeEqual(hash, row.password_hash)) return json({ error: 'invalid_credentials' }, 401, cors);
+
+  const salt = randomSalt();
+  const newHash = await hashPassword(next, salt, DEFAULT_ITERATIONS);
+  const updated = await repo.updatePassword(sql, user.id, newHash, salt, DEFAULT_ITERATIONS);
+  if (!updated) return json({ error: 'server_error' }, 500, cors);
+
+  const fresh = await repo.getServant(sql, user.id);
+  const token = await issueToken(env, fresh);
+  return json({ ...token, user: publicUser(fresh) }, 200, cors);
+}
+
+// ---------- data ----------
+
+async function campaignsFor(sql, user, today) {
+  if (user.role === 'servant') {
+    return await repo.openCampaignsForServant(sql, user.id, user.branch_id, today);
+  }
+  return await repo.openCampaignsForAdmin(sql, branchScope(user), today);
+}
+
+async function campaignPlaces(sql, user, campaignId, today, cors) {
+  if (!isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+  const scope = branchScope(user);
+  const campaignRow = await repo.getCampaign(sql, campaignId, scope);
+  if (!campaignRow) return json({ error: 'not_found' }, 404, cors);
+  const campaign = campaignView(campaignRow, today);
+
+  if (user.role === 'servant') {
+    const places = await repo.listPlacesForServant(sql, campaignId, user.id);
+    return json({ campaign, places }, 200, cors);
+  }
+  const places = await repo.listPlacesForAdmin(sql, campaignId, scope);
+  return json({ campaign, places }, 200, cors);
+}
+
+async function placesList(sql, user, url, today, cors) {
+  const campaignId = url.searchParams.get('campaign_id') || '';
+  return await campaignPlaces(sql, user, campaignId, today, cors);
+}
+
+async function placeDetail(sql, user, placeId, url, today, cors) {
+  const campaignId = url.searchParams.get('campaign_id') || '';
+  if (!isUuid(placeId) || !isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+
+  const scope = branchScope(user);
+  let row;
+  if (user.role === 'servant') {
+    row = await repo.placeForServant(sql, campaignId, placeId, user.id);
+  } else {
+    row = await repo.placeForAdmin(sql, campaignId, placeId, scope);
+  }
+  // 404 من غير أي داتا: المكان اللي مش بتاعه مايتعرفش أصلاً
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+
+  const people = await repo.listPeople(sql, placeId);
+  const visit = row.assignment_id ? await repo.lastVisit(sql, row.assignment_id) : null;
+
+  return json(
+    {
+      campaign: campaignView(
+        { id: row.campaign_id, name: row.campaign_name, status: row.campaign_status, ends_on: row.campaign_ends_on },
+        today,
+      ),
+      place: {
+        id: row.id,
+        address: row.address,
+        floor: row.floor,
+        apartment_no: row.apartment_no,
+        lat: row.lat,
+        lon: row.lon,
+        accuracy_m: row.accuracy_m,
+        notes: row.notes,
+        assignment_id: row.assignment_id ?? null,
+        servant_name: row.servant_name ?? null,
+        companions: row.companions ?? null,
+      },
+      people,
+      last_visit: visit,
+    },
+    200,
+    cors,
+  );
+}
+
+async function setLocation(request, sql, user, placeId, cors) {
+  if (!RECORD_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+  const body = await readJson(request);
+  const campaignId = body.campaign_id;
+  const lat = Number(body.lat);
+  const lon = Number(body.lon);
+  const accuracy = body.accuracy_m == null ? null : Number(body.accuracy_m);
+  if (!isUuid(placeId) || !isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return json({ error: 'bad_location' }, 400, cors);
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) return json({ error: 'bad_location' }, 400, cors);
+
+  const scope = branchScope(user);
+  const row =
+    user.role === 'servant'
+      ? await repo.placeForServant(sql, campaignId, placeId, user.id)
+      : await repo.placeForAdmin(sql, campaignId, placeId, scope);
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+
+  await repo.savePlaceLocation(sql, placeId, lat, lon, Number.isFinite(accuracy) ? accuracy : null);
+  return json({ ok: true, lat, lon }, 200, cors);
+}
+
+async function recordVisit(request, sql, user, today, cors) {
+  if (!RECORD_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+  const body = await readJson(request);
+  const campaignId = body.campaign_id;
+  const placeId = body.place_id;
+  const clientId = typeof body.client_id === 'string' ? body.client_id.trim().slice(0, 100) : '';
+  const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : null;
+  const presentIds = Array.isArray(body.present_person_ids)
+    ? body.present_person_ids.filter(isUuid).slice(0, 200)
+    : [];
+
+  if (!isUuid(campaignId) || !isUuid(placeId)) return json({ error: 'not_found' }, 404, cors);
+  if (!clientId) return json({ error: 'missing_client_id' }, 400, cors);
+
+  const scope = branchScope(user);
+  const row =
+    user.role === 'servant'
+      ? await repo.placeForServant(sql, campaignId, placeId, user.id)
+      : await repo.placeForAdmin(sql, campaignId, placeId, scope);
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+  if (!row.assignment_id) return json({ error: 'not_assigned' }, 400, cors);
+  if (row.campaign_status !== 'open') return json({ error: 'campaign_closed' }, 409, cors);
+  const endsOn = dateOnly(row.campaign_ends_on);
+  if (endsOn && endsOn < today) return json({ error: 'campaign_ended', ends_on: endsOn }, 409, cors);
+
+  const servantId = user.role === 'servant' ? user.id : row.servant_id;
+  const visit = await repo.insertVisit(sql, {
+    assignmentId: row.assignment_id,
+    campaignId,
+    placeId,
+    servantId,
+    notes,
+    clientId,
+  });
+  if (!visit) return json({ error: 'server_error' }, 500, cors);
+
+  if (visit.created && presentIds.length) {
+    await repo.insertVisitPeople(sql, visit.id, placeId, presentIds.join(','));
+  }
+
+  return json({ visit: { id: visit.id, visited_at: visit.visited_at, created: visit.created } }, 200, cors);
+}
+
+async function createCampaign(request, sql, user, cors) {
+  const body = await readJson(request);
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+  const startsOn = body.starts_on;
+  const endsOn = body.ends_on;
+  const branchId = user.role === 'service_admin' ? body.branch_id : user.branch_id;
+
+  if (!name) return json({ error: 'missing_name' }, 400, cors);
+  if (!DATE_RE.test(String(startsOn)) || !DATE_RE.test(String(endsOn))) return json({ error: 'bad_dates' }, 400, cors);
+  if (String(endsOn) < String(startsOn)) return json({ error: 'bad_dates' }, 400, cors);
+  if (!isUuid(branchId)) return json({ error: 'missing_branch' }, 400, cors);
+
+  const campaign = await repo.createCampaign(sql, { branchId, name, startsOn, endsOn, openedBy: user.id });
+  if (!campaign) return json({ error: 'server_error' }, 500, cors);
+  return json({ campaign: campaignView({ ...campaign, status: 'open' }, todayInCairo(new Date())) }, 201, cors);
+}
+
+async function closeCampaign(sql, user, campaignId, today, cors) {
+  if (!isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+  const campaign = await repo.closeCampaign(sql, campaignId, user.id, branchScope(user));
+  if (!campaign) return json({ error: 'not_found' }, 404, cors);
+  return json({ campaign: campaignView(campaign, today) }, 200, cors);
+}
+
+async function extendCampaign(request, sql, user, campaignId, today, cors) {
+  if (!isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+  const body = await readJson(request);
+  const endsOn = body.ends_on;
+  if (!DATE_RE.test(String(endsOn))) return json({ error: 'bad_dates' }, 400, cors);
+  const campaign = await repo.extendCampaign(sql, campaignId, endsOn, branchScope(user));
+  if (!campaign) return json({ error: 'cannot_extend' }, 400, cors);
+  return json({ campaign: campaignView(campaign, today) }, 200, cors);
+}
+
+async function assignPlace(request, sql, user, cors) {
+  const body = await readJson(request);
+  const campaignId = body.campaign_id;
+  const placeId = body.place_id;
+  const servantId = body.servant_id;
+  // is_primary = false يعني خادم تاني معاه على نفس المكان
+  const isPrimary = body.is_primary !== false;
+  if (!isUuid(campaignId) || !isUuid(placeId) || !isUuid(servantId)) {
+    return json({ error: 'bad_request' }, 400, cors);
+  }
+  const assignment = await repo.upsertAssignment(sql, {
+    campaignId,
+    placeId,
+    servantId,
+    assignedBy: user.id,
+    branchId: branchScope(user),
+    isPrimary,
+  });
+  if (!assignment) return json({ error: 'not_allowed' }, 400, cors);
+  return json({ assignment }, 201, cors);
+}

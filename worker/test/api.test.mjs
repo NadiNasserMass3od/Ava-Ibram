@@ -1,0 +1,457 @@
+// اختبارات الحتة الأولى: بتشتغل على PGlite (Postgres حقيقي جوه Node) بنفس SQL بتاع Neon.
+// التشغيل: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { handle } from '../src/index.js';
+
+const schema = readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8');
+const seed = readFileSync(new URL('../../db/seed.sql', import.meta.url), 'utf8');
+
+const CAMPAIGN = '55555555-5555-4555-8555-000000000001';
+const BRANCH = '11111111-1111-4111-8111-111111111111';
+const PLACE = (n) => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+const PERSON = (n) => `44444444-4444-4444-8444-${String(n).padStart(12, '0')}`;
+const MINA = '22222222-2222-4222-8222-000000000002';
+const PETER = '22222222-2222-4222-8222-000000000003';
+
+// داتابيز واحدة للاختبار كله، وبنرجعها لحالة الـseed قبل كل اختبار
+const db = new PGlite();
+await db.exec(schema);
+
+const sql = async (strings, ...values) => {
+  const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ''), '');
+  const res = await db.query(text, values);
+  return res.rows;
+};
+
+const env = { TOKEN_SECRET: 'test-secret', ALLOWED_ORIGINS: 'https://app.test' };
+
+const call = async (path, { method = 'GET', token, body, origin, now } = {}) => {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body) headers['Content-Type'] = 'application/json';
+  if (origin) headers.Origin = origin;
+  const res = await handle(
+    new Request(`https://api.test${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    env,
+    sql,
+    now,
+  );
+  const text = await res.text();
+  let parsed = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  return { status: res.status, body: parsed, text, headers: res.headers };
+};
+
+const login = async (username, password) => {
+  const res = await call('/api/login', { method: 'POST', body: { username, password } });
+  assert.equal(res.status, 200, `login ${username} failed: ${res.text}`);
+  return res.body;
+};
+
+const api = { db, sql, call, login };
+
+test.beforeEach(async () => {
+  await db.exec(seed);
+});
+
+
+test('١. الخادم يشوف أماكنه هو بس، والأعداد محسوبة على السيرفر', async () => {
+  const mina = await api.login('mina', 'Mina@2026');
+
+  const home = await api.call('/api/home', { token: mina.token });
+  assert.equal(home.status, 200);
+  assert.equal(home.body.campaigns.length, 1);
+  const c = home.body.campaigns[0];
+  assert.equal(c.name, 'لفة بركة');
+  assert.equal(c.places_total, 2);
+  assert.equal(c.places_done, 0);
+  assert.equal(c.places_left, 2);
+  assert.equal(c.percent, 0);
+
+  const places = await api.call(`/api/places?campaign_id=${CAMPAIGN}`, { token: mina.token });
+  assert.equal(places.status, 200);
+  assert.equal(places.body.places.length, 2);
+  const ids = places.body.places.map((p) => p.id).sort();
+  assert.deepEqual(ids, [PLACE(1), PLACE(2)].sort());
+  assert.ok(places.body.places.every((p) => p.people_count === 4));
+  assert.ok(places.body.places.every((p) => p.done === false));
+
+  const peter = await api.login('peter', 'Peter@2026');
+  const peterPlaces = await api.call(`/api/places?campaign_id=${CAMPAIGN}`, { token: peter.token });
+  assert.equal(peterPlaces.body.places.length, 3);
+  assert.deepEqual(
+    peterPlaces.body.places.map((p) => p.id).sort(),
+    [PLACE(3), PLACE(4), PLACE(5)].sort(),
+  );
+});
+
+test('٢. طلب مكان مش بتاعه بيترفض من غير أي داتا', async () => {
+  const mina = await api.login('mina', 'Mina@2026');
+
+  const detail = await api.call(`/api/places/${PLACE(3)}?campaign_id=${CAMPAIGN}`, { token: mina.token });
+  assert.equal(detail.status, 404);
+  assert.deepEqual(Object.keys(detail.body), ['error']);
+  assert.ok(!detail.text.includes('شقة تجريبية ٣'), 'الرد مافيهوش عنوان المكان');
+  assert.ok(!detail.text.includes('01000000013'), 'الرد مافيهوش أي رقم نفر');
+
+  const visit = await api.call('/api/visits', {
+    method: 'POST',
+    token: mina.token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(3), client_id: 'x-1', present_person_ids: [] },
+  });
+  assert.equal(visit.status, 404);
+  assert.deepEqual(Object.keys(visit.body), ['error']);
+
+  const loc = await api.call(`/api/places/${PLACE(3)}/location`, {
+    method: 'POST',
+    token: mina.token,
+    body: { campaign_id: CAMPAIGN, lat: 30.1, lon: 31.2, accuracy_m: 10 },
+  });
+  assert.equal(loc.status, 404);
+
+  const rows = await api.sql`select count(*)::int as n from visits`;
+  assert.equal(rows[0].n, 0, 'مفيش زيارة اتسجلت');
+  const untouched = await api.sql`select lat, lon from places where id = ${PLACE(3)}::uuid`;
+  assert.equal(untouched[0].lat, 30.03862, 'إحداثيات المكان ماتغيرتش');
+
+  // مفيش توكن خالص
+  const noToken = await api.call(`/api/places/${PLACE(1)}?campaign_id=${CAMPAIGN}`);
+  assert.equal(noToken.status, 401);
+
+  // توكن متلاعب فيه
+  const tampered = await api.call('/api/home', { token: `${mina.token}x` });
+  assert.equal(tampered.status, 401);
+});
+
+test('٣. حملة مقفولة ماينفعش تتسجل عليها زيارة', async () => {
+  const admin = await api.login('admin', 'Admin@2026');
+  const mina = await api.login('mina', 'Mina@2026');
+
+  const closed = await api.call(`/api/campaigns/${CAMPAIGN}/close`, { method: 'POST', token: admin.token });
+  assert.equal(closed.status, 200);
+  assert.equal(closed.body.campaign.status, 'closed');
+
+  const visit = await api.call('/api/visits', {
+    method: 'POST',
+    token: mina.token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'x-2', present_person_ids: [PERSON(1)] },
+  });
+  assert.equal(visit.status, 409);
+  assert.equal(visit.body.error, 'campaign_closed');
+
+  const rows = await api.sql`select count(*)::int as n from visits`;
+  assert.equal(rows[0].n, 0);
+
+  // الخادم كمان مايشوفش الحملة المقفولة في الرئيسية
+  const home = await api.call('/api/home', { token: mina.token });
+  assert.equal(home.body.campaigns.length, 0);
+});
+
+test('٤. تبديل الحساب على نفس الجهاز: التوكن بتاع كل واحد بيفتح داتاه هو بس', async () => {
+  const mina = await api.login('mina', 'Mina@2026');
+  const peter = await api.login('peter', 'Peter@2026');
+
+  const minaHome = await api.call('/api/home', { token: mina.token });
+  const peterHome = await api.call('/api/home', { token: peter.token });
+  assert.equal(minaHome.body.user.name, 'مينا جرجس (تجريبي)');
+  assert.equal(peterHome.body.user.name, 'بيتر سامي (تجريبي)');
+  assert.equal(minaHome.body.campaigns[0].places_total, 2);
+  assert.equal(peterHome.body.campaigns[0].places_total, 3);
+
+  // توكن مينا مابيرجعش أي حاجة من شقق بيتر
+  for (const n of [3, 4, 5]) {
+    const res = await api.call(`/api/places/${PLACE(n)}?campaign_id=${CAMPAIGN}`, { token: mina.token });
+    assert.equal(res.status, 404);
+    assert.ok(!res.text.includes('بيتر'));
+  }
+
+  // تغيير كلمة السر بيبطّل التوكن القديم (يعني الخروج الحقيقي على السيرفر)
+  await api.sql`update servants set must_change_password = false where id = ${MINA}::uuid`;
+  const changed = await api.call('/api/password', {
+    method: 'POST',
+    token: mina.token,
+    body: { current_password: 'Mina@2026', new_password: 'Mina@2027' },
+  });
+  assert.equal(changed.status, 200);
+  assert.ok(changed.body.token);
+  const old = await api.call('/api/home', { token: mina.token });
+  assert.equal(old.status, 401, 'التوكن القديم بطّل يشتغل');
+  const fresh = await api.call('/api/home', { token: changed.body.token });
+  assert.equal(fresh.status, 200);
+});
+
+test('٥. الأمين يشوف كل حاجة، يفتح حملة، ويسند', async () => {
+  const admin = await api.login('admin', 'Admin@2026');
+
+  const home = await api.call('/api/home', { token: admin.token });
+  assert.equal(home.status, 200);
+  assert.equal(home.body.campaigns[0].places_total, 5);
+  assert.equal(home.body.campaigns[0].servants_count, 2);
+
+  const places = await api.call(`/api/places?campaign_id=${CAMPAIGN}`, { token: admin.token });
+  assert.equal(places.body.places.length, 5);
+  assert.ok(places.body.places.some((p) => p.servant_name === 'بيتر سامي (تجريبي)'));
+
+  const created = await api.call('/api/campaigns', {
+    method: 'POST',
+    token: admin.token,
+    body: { name: 'افتقاد امتحانات', starts_on: '2026-12-20', ends_on: '2027-01-05', branch_id: BRANCH },
+  });
+  assert.equal(created.status, 201);
+  const newId = created.body.campaign.id;
+
+  const assigned = await api.call('/api/assignments', {
+    method: 'POST',
+    token: admin.token,
+    body: { campaign_id: newId, place_id: PLACE(1), servant_id: PETER },
+  });
+  assert.equal(assigned.status, 201);
+
+  const peter = await api.login('peter', 'Peter@2026');
+  const peterHome = await api.call('/api/home', { token: peter.token });
+  assert.equal(peterHome.body.campaigns.length, 2);
+  const exam = peterHome.body.campaigns.find((c) => c.id === newId);
+  assert.equal(exam.places_total, 1);
+
+  // الخادم مايقدرش يفتح حملة ولا يسند
+  const forbidden = await api.call('/api/campaigns', {
+    method: 'POST',
+    token: peter.token,
+    body: { name: 'حملة', starts_on: '2026-12-20', ends_on: '2026-12-21' },
+  });
+  assert.equal(forbidden.status, 403);
+  const forbiddenAssign = await api.call('/api/assignments', {
+    method: 'POST',
+    token: peter.token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(2), servant_id: PETER },
+  });
+  assert.equal(forbiddenAssign.status, 403);
+});
+
+test('٦. تسجيل الافتقاد: بيتسجل مرة واحدة، والنفر بتاع المكان بس', async () => {
+  const mina = await api.login('mina', 'Mina@2026');
+
+  // نفر من شقة تانية اتحط في الطلب — لازم يتشال
+  const body = {
+    campaign_id: CAMPAIGN,
+    place_id: PLACE(1),
+    client_id: 'visit-abc',
+    notes: 'كانوا كلهم موجودين',
+    present_person_ids: [PERSON(1), PERSON(2), PERSON(3), PERSON(4), PERSON(13)],
+  };
+  const first = await api.call('/api/visits', { method: 'POST', token: mina.token, body });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.visit.created, true);
+
+  const again = await api.call('/api/visits', { method: 'POST', token: mina.token, body });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.visit.created, false);
+  assert.equal(again.body.visit.id, first.body.visit.id);
+
+  const counts = await api.sql`
+    select (select count(*)::int from visits) as visits,
+           (select count(*)::int from visit_people) as present`;
+  assert.equal(counts[0].visits, 1, 'الزيارة اتسجلت مرة واحدة بس');
+  assert.equal(counts[0].present, 4, 'النفر اللي من بره المكان ماتسجلوش');
+
+  const home = await api.call('/api/home', { token: mina.token });
+  assert.equal(home.body.campaigns[0].places_done, 1);
+  assert.equal(home.body.campaigns[0].percent, 50);
+
+  const detail = await api.call(`/api/places/${PLACE(1)}?campaign_id=${CAMPAIGN}`, { token: mina.token });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.people.length, 4);
+  assert.equal(detail.body.last_visit.present.length, 4);
+  assert.equal(detail.body.last_visit.notes, 'كانوا كلهم موجودين');
+});
+
+test('٧. كلمة السر المؤقتة: الحساب مايشوفش داتا قبل ما يغيرها', async () => {
+  await api.sql`update servants set must_change_password = true where id = ${PETER}::uuid`;
+
+  const peter = await api.login('peter', 'Peter@2026');
+  assert.equal(peter.user.must_change_password, true);
+
+  const blocked = await api.call('/api/home', { token: peter.token });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.error, 'password_change_required');
+
+  const wrong = await api.call('/api/password', {
+    method: 'POST',
+    token: peter.token,
+    body: { current_password: 'nope', new_password: 'Peter@2027' },
+  });
+  assert.equal(wrong.status, 401);
+
+  const short = await api.call('/api/password', {
+    method: 'POST',
+    token: peter.token,
+    body: { current_password: 'Peter@2026', new_password: '123' },
+  });
+  assert.equal(short.status, 400);
+
+  const ok = await api.call('/api/password', {
+    method: 'POST',
+    token: peter.token,
+    body: { current_password: 'Peter@2026', new_password: 'Peter@2027' },
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.user.must_change_password, false);
+
+  const home = await api.call('/api/home', { token: ok.body.token });
+  assert.equal(home.status, 200);
+  assert.equal(home.body.campaigns[0].places_total, 3);
+
+  // تسجيل دخول بكلمة السر القديمة بطّل يشتغل
+  const old = await api.call('/api/login', { method: 'POST', body: { username: 'peter', password: 'Peter@2026' } });
+  assert.equal(old.status, 401);
+});
+
+test('٨. فرع تاني معزول، والـCORS مقفول على الدومين بتاعنا', async () => {
+  await api.db.exec(`
+    insert into branches (id, name) values ('99999999-9999-4999-8999-999999999999', 'فرع تاني');
+    insert into places (id, branch_id, address) values ('88888888-8888-4888-8888-888888888888', '99999999-9999-4999-8999-999999999999', 'شقة في فرع تاني');
+    insert into servants (id, branch_id, name, role, username, password_hash, password_salt, must_change_password)
+      values ('77777777-7777-4777-8777-777777777777', '11111111-1111-4111-8111-111111111111', 'أمين فرع تجريبي', 'branch_admin', 'branchadmin', 'x', 'y', false)`);
+
+  // حساب بكلمة سر صح لفرعه
+  const { hashPassword, randomSalt } = await import('../src/auth.js');
+  const salt = randomSalt();
+  const hash = await hashPassword('Branch@2026', salt);
+  await api.sql`update servants set password_hash = ${hash}, password_salt = ${salt} where username = 'branchadmin'`;
+  const ba = await api.login('branchadmin', 'Branch@2026');
+
+  const other = await api.call('/api/places/88888888-8888-4888-8888-888888888888?campaign_id=' + CAMPAIGN, { token: ba.token });
+  assert.equal(other.status, 404);
+
+  const servants = await api.call('/api/servants', { token: ba.token });
+  assert.equal(servants.status, 200);
+  assert.deepEqual(
+    servants.body.servants.map((s) => s.username).sort(),
+    ['branchadmin', 'mina', 'peter'],
+    'أمين الفرع مايشوفش خدام بره فرعه',
+  );
+
+  // CORS
+  const preflight = await api.call('/api/home', { method: 'OPTIONS', origin: 'https://app.test' });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.test');
+
+  const evil = await api.call('/api/home', { method: 'OPTIONS', origin: 'https://evil.test' });
+  assert.equal(evil.headers.get('access-control-allow-origin'), null);
+
+  const health = await api.call('/api/health');
+  assert.equal(health.status, 200);
+});
+
+test('٩. الزيارة بتتقفل مع تاريخ نهاية الحملة، والأمين يقدر يمدد', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  const mina = await login('mina', 'Mina@2026');
+  // تاريخ بعد نهاية الحملة (٢٨/١٢/٢٠٢٦)
+  const after = new Date('2026-12-30T12:00:00+02:00');
+
+  const home = await call('/api/home', { token: mina.token, now: after });
+  assert.equal(home.status, 200);
+  assert.equal(home.body.campaigns[0].ended, true);
+  assert.equal(home.body.campaigns[0].visits_open, false);
+
+  const blocked = await call('/api/visits', {
+    method: 'POST',
+    token: mina.token,
+    now: after,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'late-1', present_person_ids: [] },
+  });
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.error, 'campaign_ended');
+  const rows = await sql`select count(*)::int as n from visits`;
+  assert.equal(rows[0].n, 0);
+
+  // مينفعش يمدد لتاريخ قبل النهاية الحالية
+  const back = await call(`/api/campaigns/${CAMPAIGN}/extend`, {
+    method: 'POST',
+    token: admin.token,
+    body: { ends_on: '2026-12-20' },
+  });
+  assert.equal(back.status, 400);
+
+  const extended = await call(`/api/campaigns/${CAMPAIGN}/extend`, {
+    method: 'POST',
+    token: admin.token,
+    body: { ends_on: '2027-01-15' },
+  });
+  assert.equal(extended.status, 200);
+  assert.equal(extended.body.campaign.ends_on, '2027-01-15');
+
+  const ok = await call('/api/visits', {
+    method: 'POST',
+    token: mina.token,
+    now: after,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'late-2', present_person_ids: [] },
+  });
+  assert.equal(ok.status, 200, 'بعد التمديد الزيارة اتحسبت');
+
+  // الخادم مايقدرش يمدد
+  const forbidden = await call(`/api/campaigns/${CAMPAIGN}/extend`, {
+    method: 'POST',
+    token: mina.token,
+    body: { ends_on: '2027-02-01' },
+  });
+  assert.equal(forbidden.status, 403);
+});
+
+test('١٠. خادم تاني مع الأساسي على نفس المكان', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  const mina = await login('mina', 'Mina@2026');
+  const peter = await login('peter', 'Peter@2026');
+
+  // بيتر يبقى مع مينا على شقة ١ (مش أساسي)
+  const second = await call('/api/assignments', {
+    method: 'POST',
+    token: admin.token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), servant_id: PETER, is_primary: false },
+  });
+  assert.equal(second.status, 201);
+  assert.equal(second.body.assignment.is_primary, false);
+
+  // الاتنين شايفين الشقة، والأعداد مش مضاعفة
+  const minaHome = await call('/api/home', { token: mina.token });
+  assert.equal(minaHome.body.campaigns[0].places_total, 2);
+  const peterHome = await call('/api/home', { token: peter.token });
+  assert.equal(peterHome.body.campaigns[0].places_total, 4, 'تلات شقق + الشقة المشتركة');
+
+  const peterPlace = await call(`/api/places/${PLACE(1)}?campaign_id=${CAMPAIGN}`, { token: peter.token });
+  assert.equal(peterPlace.status, 200);
+  assert.ok(peterPlace.body.place.companions.includes('مينا'), 'بيشوف مين معاه');
+
+  // زيارة من بيتر بتتحسب على المكان مرة واحدة، ومينا بيشوفها خلصت
+  const visit = await call('/api/visits', {
+    method: 'POST',
+    token: peter.token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'shared-1', present_person_ids: [] },
+  });
+  assert.equal(visit.status, 200);
+  const minaAfter = await call('/api/home', { token: mina.token });
+  assert.equal(minaAfter.body.campaigns[0].places_done, 1, 'المكان المشترك بيتحسب مرة واحدة');
+
+  // مينفعش تضيف تالت خادم على نفس المكان
+  const third = await call('/api/assignments', {
+    method: 'POST',
+    token: admin.token,
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), servant_id: MINA, is_primary: false },
+  });
+  assert.equal(third.status, 400, 'المكان ليه خادمين بالكتير');
+});
+
+test.after(async () => {
+  await db.close();
+});
