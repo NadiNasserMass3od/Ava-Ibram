@@ -141,6 +141,17 @@ jobs:
           URL="$(printf '%s' "$DATABASE_URL" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
           psql "$URL" -v ON_ERROR_STOP=1 -f db/seed.sql
 
+      - name: Diagnostics (temporary)
+        if: env.HAS_DB == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          URL="$(printf '%s' "$DATABASE_URL" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
+          echo "host: $(printf '%s' "$URL" | sed -E 's|.*@([^/:]+).*|\1|')"
+          echo "db: $(printf '%s' "$URL" | sed -E 's|.*/([^?]+).*|\1|')"
+          echo "servants: $(psql "$URL" -tAc 'select count(*) from servants')"
+          psql "$URL" -tAc "select username, role, is_active, left(password_hash, 8) from servants order by username"
+
       - name: Deploy Cloudflare Worker
         if: env.HAS_CF == 'true'
         working-directory: worker
@@ -153,7 +164,7 @@ jobs:
           npm install
           npx wrangler deploy
           CLEAN_DB="$(printf '%s' "$DATABASE_URL" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
-          if [ -n "$CLEAN_DB" ]; then echo "$CLEAN_DB" | npx wrangler secret put DATABASE_URL; fi
+          if [ -n "$CLEAN_DB" ]; then printf '%s' "$CLEAN_DB" | npx wrangler secret put DATABASE_URL; fi
           if [ -n "$TOKEN_SECRET" ]; then printf '%s' "$TOKEN_SECRET" | npx wrangler secret put TOKEN_SECRET; fi
 
       - name: Download built web
