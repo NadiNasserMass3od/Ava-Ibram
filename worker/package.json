@@ -7,7 +7,8 @@
     "deploy": "wrangler deploy",
     "seed": "node scripts/make-seed.mjs > ../db/seed.sql",
     "test": "node --test test/*.test.mjs",
-    "dev:local": "node scripts/dev-server.mjs"
+    "dev:local": "node scripts/dev-server.mjs",
+    "create-account": "node scripts/create-account.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2"

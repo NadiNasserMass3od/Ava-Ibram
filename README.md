@@ -66,6 +66,17 @@ flutter run -d chrome --web-port 8080 --dart-define=API_BASE=http://127.0.0.1:87
 
 كلمات السر دي للتجربة بس. قبل أي بيانات حقيقية غيّرها، وخلي `must_change_password = true` للحسابات الجديدة.
 
+أول حساب على داتابيز فاضية (من غير بيانات وهمية):
+
+```bash
+cd worker
+DATABASE_URL="postgresql://..." node scripts/create-account.mjs \
+  --username admin --password "كلمة سر قوية" --name "أمين الخدمة" \
+  --role service_admin --branch "فرع مار مرقس"
+```
+
+بيعمل الفرع لو مش موجود، وبيسيب `must_change_password = true` يعني أول دخول هيطلب تغيير كلمة السر.
+
 ---
 
 ## التشغيل الحقيقي
