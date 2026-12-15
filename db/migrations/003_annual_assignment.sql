@@ -24,9 +24,14 @@ select distinct on (a.place_id) a.place_id, a.servant_id, true
 on conflict (place_id, servant_id) do nothing;
 
 -- ٥) الأيام اللي فيها حضور متسجل تظهر في القائمة
+-- من ٠٠٨ يوم الحضور بقى لكل قسم لوحده، فبنستخدم exists بدل on conflict
+-- عشان الهجرة تشتغل سواء الجدول لسه (branch, day) أو بقى (branch, section, day)
 insert into attendance_days (branch_id, day)
 select distinct s.branch_id, a.day
   from attendance a
   join servants s on s.id = a.servant_id
  where s.branch_id is not null
-on conflict (branch_id, day) do nothing;
+   and not exists (
+     select 1 from attendance_days d
+      where d.branch_id = s.branch_id and d.day = a.day
+   );
