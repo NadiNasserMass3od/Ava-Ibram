@@ -18,6 +18,34 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
   List<Map<String, dynamic>> _days = const [];
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  int _n(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+
+  List<Map<String, dynamic>> get _visible {
+    final q = _q.trim();
+    return _days.where((d) {
+      final day = '${d['day'] ?? ''}'.split('T').first;
+      final hit = q.isEmpty || day.contains(q) || formatDate(day).contains(q);
+      if (!hit) return false;
+      switch (_filter) {
+        case 'فيه غياب':
+          return _n(d['absent']) > 0 || _n(d['excused']) > 0;
+        case 'كامل':
+          return _n(d['total']) > 0 && _n(d['present']) == _n(d['total']);
+        default:
+          return true;
+      }
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -86,9 +114,21 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
           ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _loadDays)
-              : RefreshIndicator(
+              : Column(
+                  children: [
+                    SearchFilterBar(
+                      controller: _searchCtrl,
+                      hint: 'دوّر بالتاريخ — مثال 2026/12/15',
+                      filters: const ['الكل', 'فيه غياب', 'كامل'],
+                      selected: _filter,
+                      onFilter: (f) => setState(() => _filter = f),
+                      onChanged: (v) => setState(() => _q = v),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
                   onRefresh: _loadDays,
-                  child: _days.isEmpty
+                  child: _visible.isEmpty
+                      ? (_days.isEmpty
                       ? ListView(
                           padding: EdgeInsets.all(24),
                           children: [
@@ -102,11 +142,12 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                             ),
                           ],
                         )
+                          : const NoMatches())
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
-                          itemCount: _days.length,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
+                          itemCount: _visible.length,
                           itemBuilder: (context, i) {
-                            final d = _days[i];
+                            final d = _visible[i];
                             final day = '${d['day'] ?? ''}'.split('T').first;
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
@@ -136,6 +177,9 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                             );
                           },
                         ),
+                      ),
+                    ),
+                  ],
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addDay,

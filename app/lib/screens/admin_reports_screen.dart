@@ -17,6 +17,42 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   List<Map<String, dynamic>> _rows = const [];
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _visible {
+    final q = _q.trim().toLowerCase();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return _rows.where((v) {
+      final present = ((v['present'] as List?) ?? const []).map((e) => '$e').join(' ');
+      final hit = q.isEmpty ||
+          '${v['address'] ?? ''}'.toLowerCase().contains(q) ||
+          '${v['servant_name'] ?? ''}'.toLowerCase().contains(q) ||
+          '${v['campaign_name'] ?? ''}'.toLowerCase().contains(q) ||
+          present.toLowerCase().contains(q) ||
+          '${v['visited_at'] ?? ''}'.contains(q);
+      if (!hit) return false;
+      final at = DateTime.tryParse('${v['visited_at'] ?? ''}')?.toLocal();
+      switch (_filter) {
+        case 'النهاردة':
+          return at != null && !at.isBefore(today);
+        case 'آخر ٧ أيام':
+          return at != null && at.isAfter(today.subtract(const Duration(days: 7)));
+        case 'آخر ٣٠ يوم':
+          return at != null && at.isAfter(today.subtract(const Duration(days: 30)));
+        default:
+          return true;
+      }
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -53,9 +89,21 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
           ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
-              : RefreshIndicator(
+              : Column(
+                  children: [
+                    SearchFilterBar(
+                      controller: _searchCtrl,
+                      hint: 'دوّر بالمكان أو الخادم أو الافتقاد',
+                      filters: const ['الكل', 'النهاردة', 'آخر ٧ أيام', 'آخر ٣٠ يوم'],
+                      selected: _filter,
+                      onFilter: (f) => setState(() => _filter = f),
+                      onChanged: (v) => setState(() => _q = v),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
                   onRefresh: _load,
-                  child: _rows.isEmpty
+                  child: _visible.isEmpty
+                      ? (_rows.isEmpty
                       ? ListView(
                           padding: EdgeInsets.all(24),
                           children: [
@@ -69,11 +117,12 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                             ),
                           ],
                         )
+                          : const NoMatches())
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _rows.length,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          itemCount: _visible.length,
                           itemBuilder: (context, i) {
-                            final v = _rows[i];
+                            final v = _visible[i];
                             final present = ((v['present'] as List?) ?? const [])
                                 .map((e) => '$e')
                                 .where((e) => e.isNotEmpty)
@@ -119,6 +168,9 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                             );
                           },
                         ),
+                      ),
+                    ),
+                  ],
                 ),
     );
   }

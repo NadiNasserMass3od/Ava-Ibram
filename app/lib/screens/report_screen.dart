@@ -23,6 +23,15 @@ class _ReportScreenState extends State<ReportScreen> {
   Map<String, dynamic> _totals = const {};
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -72,6 +81,14 @@ class _ReportScreenState extends State<ReportScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      SearchFilterBar(
+                        controller: _searchCtrl,
+                        hint: 'دوّر باسم المكان أو الفرع',
+                        filters: const ['الكل', 'فيه مخدومين', 'فاضي'],
+                        selected: _filter,
+                        onFilter: (f) => setState(() => _filter = f),
+                        onChanged: (v) => setState(() => _q = v),
+                      ),
                       if (widget.owner)
                         BrandStatsCard(
                           title: 'إجمالي الخدمة',
@@ -88,7 +105,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           ],
                         ),
                       const SizedBox(height: 8),
-                      for (final b in _branches) _BranchReport(branch: b, n: _n),
+                      for (final b in _branches) _BranchReport(branch: b, n: _n, query: _q, filter: _filter),
                       if (_branches.isEmpty)
                         Padding(
                           padding: EdgeInsets.all(24),
@@ -106,15 +123,27 @@ class _ReportScreenState extends State<ReportScreen> {
 }
 
 class _BranchReport extends StatelessWidget {
-  const _BranchReport({required this.branch, required this.n});
+  const _BranchReport({required this.branch, required this.n, this.query = '', this.filter = 'الكل'});
   final Map<String, dynamic> branch;
   final int Function(dynamic) n;
+  final String query;
+  final String filter;
 
   @override
   Widget build(BuildContext context) {
-    final places = ((branch['places_detail'] as List?) ?? const [])
+    final q = query.trim().toLowerCase();
+    final all = ((branch['places_detail'] as List?) ?? const [])
         .map((e) => (e as Map).cast<String, dynamic>())
         .toList();
+    final places = all.where((p) {
+      final hit = q.isEmpty ||
+          '${p['address'] ?? ''}'.toLowerCase().contains(q) ||
+          '${branch['branch_name'] ?? ''}'.toLowerCase().contains(q);
+      if (!hit) return false;
+      if (filter == 'فيه مخدومين') return n(p['people']) > 0;
+      if (filter == 'فاضي') return n(p['people']) == 0;
+      return true;
+    }).toList();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(

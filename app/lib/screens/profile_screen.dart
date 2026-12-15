@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models.dart';
 import '../reminder.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../theme_mode.dart';
 import '../ui.dart';
 import 'change_password_screen.dart';
 
@@ -385,6 +388,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
           const SizedBox(height: 12),
+          _ThemeCard(),
+          const SizedBox(height: 12),
+          const _ContactCard(),
+          const SizedBox(height: 12),
           Card(
             child: ListTile(
               leading: const Icon(Icons.edit_outlined),
@@ -449,6 +456,138 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// الوضع الغامق/النهاري/حسب التليفون — الاختيار بيتحفظ على الجهاز
+class _ThemeCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final controller = ThemeModeController.current;
+    if (controller == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) => Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.brightness_6_outlined, color: context.brandColor),
+                  const SizedBox(width: 8),
+                  const Text('الوضع', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('الوضع الغامق'),
+                subtitle: Text(
+                  controller.isSystem ? 'دلوقتي ماشي على إعداد التليفون' : 'الاختيار ده بيطغى على إعداد التليفون',
+                  style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+                ),
+                value: controller.isDarkSelected,
+                onChanged: (v) => controller.toggleDark(v),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: controller.isLightSelected ? null : () => controller.set(ThemeMode.light),
+                      child: const Text('نهاري'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: controller.isDarkSelected ? null : () => controller.set(ThemeMode.dark),
+                      child: const Text('غامق'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: controller.isSystem ? null : () => controller.set(ThemeMode.system),
+                      child: const Text('حسب التليفون'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// تواصل معايا — واتساب على شات صاحب البرنامج على طول
+class _ContactCard extends StatelessWidget {
+  const _ContactCard();
+
+  static const _name = 'نادي ناصر';
+  static const _phone = '01279187774';
+  static const _waLink = 'https://wa.me/201279187774';
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.support_agent, color: context.brandColor),
+                const SizedBox(width: 8),
+                const Text('تواصل معايا', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_outline),
+              title: const Text(_name),
+              subtitle: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(_phone),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FilledButton.icon(
+              onPressed: () async {
+                final ok = await launchUrl(Uri.parse(_waLink), mode: LaunchMode.externalApplication);
+                if (!ok && context.mounted) showError(context, 'مش قادر يفتح واتساب على الجهاز ده');
+              },
+              icon: const Icon(Icons.chat_bubble_outline, size: 18),
+              label: const Text('افتح واتساب'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(const ClipboardData(text: _phone));
+                if (context.mounted) showInfo(context, 'اتنسخ الرقم');
+              },
+              icon: const Icon(Icons.copy, size: 18),
+              label: const Text('انسخ الرقم'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'للمشاكل أو اقتراح تعديلات. اكتبلي وأنا أرد عليك.',
+              style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -19,6 +19,40 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
   List<AdminCampaign> _rows = const [];
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<AdminCampaign> get _visible {
+    final q = _q.trim().toLowerCase();
+    final now = DateTime.now();
+    return _rows.where((c) {
+      final hit = q.isEmpty ||
+          c.name.toLowerCase().contains(q) ||
+          c.startsOn.contains(q) ||
+          c.endsOn.contains(q);
+      if (!hit) return false;
+      switch (_filter) {
+        case 'مفتوحة':
+          return !c.closed;
+        case 'مقفولة':
+          return c.closed;
+        case 'منتهية':
+          final end = DateTime.tryParse(c.endsOn);
+          return end != null && end.isBefore(DateTime(now.year, now.month, now.day));
+        case 'خلصت':
+          return c.placesTotal > 0 && c.placesDone >= c.placesTotal;
+        default:
+          return true;
+      }
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -211,9 +245,21 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
           ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
-              : RefreshIndicator(
+              : Column(
+                  children: [
+                    SearchFilterBar(
+                      controller: _searchCtrl,
+                      hint: 'دوّر باسم الافتقاد أو التاريخ',
+                      filters: const ['الكل', 'مفتوحة', 'مقفولة', 'منتهية', 'خلصت'],
+                      selected: _filter,
+                      onFilter: (f) => setState(() => _filter = f),
+                      onChanged: (v) => setState(() => _q = v),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
                   onRefresh: _load,
-                  child: _rows.isEmpty
+                  child: _visible.isEmpty
+                      ? (_rows.isEmpty
                       ? ListView(
                           padding: EdgeInsets.all(24),
                           children: [
@@ -227,11 +273,12 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                             ),
                           ],
                         )
+                          : const NoMatches())
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _rows.length,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
+                          itemCount: _visible.length,
                           itemBuilder: (context, i) {
-                            final c = _rows[i];
+                            final c = _visible[i];
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: Padding(
@@ -296,6 +343,9 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                             );
                           },
                         ),
+                      ),
+                    ),
+                  ],
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,

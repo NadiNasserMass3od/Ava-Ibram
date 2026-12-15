@@ -19,6 +19,36 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
   List<ServantRow> _rows = const [];
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<ServantRow> get _visible {
+    final q = _q.trim().toLowerCase();
+    return _rows.where((r) {
+      final hit = q.isEmpty ||
+          r.name.toLowerCase().contains(q) ||
+          r.username.toLowerCase().contains(q) ||
+          (r.phone ?? '').contains(q);
+      if (!hit) return false;
+      switch (_filter) {
+        case 'خدام':
+          return r.role == 'servant';
+        case 'أمناء':
+          return r.role == 'branch_admin' || r.role == 'service_admin';
+        case 'موقوف':
+          return !r.active;
+        default:
+          return true;
+      }
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -210,9 +240,21 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
           ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
-              : RefreshIndicator(
+              : Column(
+                  children: [
+                    SearchFilterBar(
+                      controller: _searchCtrl,
+                      hint: 'دوّر بالاسم أو اليوزر أو التليفون',
+                      filters: const ['الكل', 'خدام', 'أمناء', 'موقوف'],
+                      selected: _filter,
+                      onFilter: (f) => setState(() => _filter = f),
+                      onChanged: (v) => setState(() => _q = v),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
                   onRefresh: _load,
-                  child: _rows.isEmpty
+                  child: _visible.isEmpty
+                      ? (_rows.isEmpty
                       ? ListView(
                           padding: EdgeInsets.all(24),
                           children: [
@@ -226,11 +268,12 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                             ),
                           ],
                         )
+                          : const NoMatches())
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _rows.length,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
+                          itemCount: _visible.length,
                           itemBuilder: (context, i) {
-                            final r = _rows[i];
+                            final r = _visible[i];
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: ListTile(
@@ -267,6 +310,9 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                             );
                           },
                         ),
+                      ),
+                    ),
+                  ],
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,

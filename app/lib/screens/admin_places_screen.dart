@@ -19,6 +19,39 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   List<AdminPlace> _rows = const [];
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<AdminPlace> get _visible {
+    final q = _q.trim().toLowerCase();
+    return _rows.where((p) {
+      final hit = q.isEmpty ||
+          p.address.toLowerCase().contains(q) ||
+          (p.floor ?? '').contains(q) ||
+          (p.apartmentNo ?? '').contains(q) ||
+          p.servants.any((s) => s.name.toLowerCase().contains(q));
+      if (!hit) return false;
+      switch (_filter) {
+        case 'عليه موقع':
+          return p.hasLocation;
+        case 'مسند':
+          return p.servants.isNotEmpty;
+        case 'مش مسند':
+          return p.servants.isEmpty;
+        case 'فيه مخدومين':
+          return p.people > 0;
+        default:
+          return true;
+      }
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -156,9 +189,21 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
           ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
-              : RefreshIndicator(
+              : Column(
+                  children: [
+                    SearchFilterBar(
+                      controller: _searchCtrl,
+                      hint: 'دوّر بعنوان المكان أو اسم المسؤول',
+                      filters: const ['الكل', 'مسند', 'مش مسند', 'عليه موقع', 'فيه مخدومين'],
+                      selected: _filter,
+                      onFilter: (f) => setState(() => _filter = f),
+                      onChanged: (v) => setState(() => _q = v),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
                   onRefresh: _load,
-                  child: _rows.isEmpty
+                  child: _visible.isEmpty
+                      ? (_rows.isEmpty
                       ? ListView(
                           padding: EdgeInsets.all(24),
                           children: [
@@ -172,11 +217,12 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                             ),
                           ],
                         )
+                          : const NoMatches())
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _rows.length,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
+                          itemCount: _visible.length,
                           itemBuilder: (context, i) {
-                            final p = _rows[i];
+                            final p = _visible[i];
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
@@ -200,6 +246,9 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                             );
                           },
                         ),
+                      ),
+                    ),
+                  ],
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addPlace,

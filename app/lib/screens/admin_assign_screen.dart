@@ -20,6 +20,33 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
   List<ServantRow> _servants = const [];
   bool _loading = true;
   Object? _error;
+  final _searchCtrl = TextEditingController();
+  String _q = '';
+  String _filter = 'الكل';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<AdminPlace> get _visible {
+    final q = _q.trim().toLowerCase();
+    return _places.where((p) {
+      final hit = q.isEmpty ||
+          p.address.toLowerCase().contains(q) ||
+          p.servants.any((s) => s.name.toLowerCase().contains(q));
+      if (!hit) return false;
+      switch (_filter) {
+        case 'مسند':
+          return p.servants.isNotEmpty;
+        case 'مش مسند':
+          return p.servants.isEmpty;
+        default:
+          return true;
+      }
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -106,11 +133,25 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    final visible = _visible;
+    return Column(
+      children: [
+        SearchFilterBar(
+          controller: _searchCtrl,
+          hint: 'دوّر بعنوان المكان أو اسم الخادم',
+          filters: const ['الكل', 'مسند', 'مش مسند'],
+          selected: _filter,
+          onFilter: (f) => setState(() => _filter = f),
+          onChanged: (v) => setState(() => _q = v),
+        ),
+        Expanded(
+          child: RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: _places.length + 1,
+      child: visible.isEmpty
+          ? const NoMatches()
+          : ListView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        itemCount: visible.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
             return Padding(
@@ -121,7 +162,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
               ),
             );
           }
-          final p = _places[i - 1];
+          final p = visible[i - 1];
           final names = p.servants.map((s) => s.name).toList();
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
@@ -145,6 +186,9 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
           );
         },
       ),
+          ),
+        ),
+      ],
     );
   }
 }

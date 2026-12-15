@@ -12,8 +12,8 @@ import 'admin_servants_screen.dart';
 import 'profile_screen.dart';
 import 'report_screen.dart';
 
-/// لوحة أمين الفرع. الأقسام في شرايط بتلتف على أكتر من سطر،
-/// عشان كل قسم يبان كامل على أي مقاس تليفون من غير قص ولا سكرول أفقي.
+/// لوحة أمين الفرع. كارت الترحيب اتشال، والأقسام بقت صف واحد
+/// أفقي بيتسحب، وكل تبويب فيه بحث وفلتر.
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key, required this.session});
   final Session session;
@@ -34,24 +34,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   ];
 
   int _index = 0;
-  Map<String, dynamic> _totals = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTotals();
-  }
-
-  /// أرقام الفرع في الهيدر — لو الخدمة رجّعت خطأ، الهيدر بيفضل من غير أرقام
-  Future<void> _loadTotals() async {
-    try {
-      final res = await widget.session.api.get('/api/admin/report');
-      final totals = (res['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
-      if (mounted) setState(() => _totals = totals);
-    } catch (_) {
-      // مفيش أرقام، الشاشة شغالة عادي
-    }
-  }
 
   Widget _body() {
     switch (_index) {
@@ -72,37 +54,63 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
-  /// صف شرايط بعرض متساوي — ٤ فوق و٣ تحت، عشان مفيش سطر فيه قسم لوحده
-  Widget _chipRow(int from, int to) {
-    return Row(
-      children: [
-        for (var i = from; i < to; i++) ...[
-          if (i > from) const SizedBox(width: AppSpace.s),
-          Expanded(
-            child: ChoiceChip(
-              label: SizedBox(
-                width: double.infinity,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(_sections[i], maxLines: 1),
+  /// صف تبويبات أفقي واحد بيتسحب، والظل على الحرف بيقول إن فيه تبويبات تانية
+  Widget _tabsRow() {
+    return SizedBox(
+      height: 46,
+      child: Stack(
+        children: [
+          ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            itemCount: _sections.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final active = _index == i;
+              return ChoiceChip(
+                label: Text(_sections[i]),
+                selected: active,
+                onSelected: (_) => setState(() => _index = i),
+                showCheckmark: false,
+                labelStyle: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                  color: active ? context.scheme.onPrimary : context.scheme.onSurface,
+                ),
+                selectedColor: context.scheme.primary,
+                backgroundColor: context.scheme.surface,
+                side: BorderSide(color: context.hairline),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s, vertical: AppSpace.xs),
+              );
+            },
+          ),
+          // تلاشي على الشمال (آخر التبويبات في RTL) — إشارة إن فيه كمان
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Container(
+                width: 26,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Theme.of(context).scaffoldBackgroundColor,
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(Icons.chevron_left, size: 18, color: context.mutedText),
                 ),
               ),
-              selected: _index == i,
-              onSelected: (_) => setState(() => _index = i),
-              showCheckmark: false,
-              labelStyle: TextStyle(
-                fontSize: AppFontSize.caption,
-                fontWeight: _index == i ? FontWeight.bold : FontWeight.normal,
-                color: _index == i ? context.scheme.onPrimary : context.scheme.onSurface,
-              ),
-              selectedColor: context.scheme.primary,
-              backgroundColor: context.scheme.surface,
-              side: BorderSide(color: context.hairline),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s, vertical: AppSpace.xs),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -125,31 +133,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: BrandHeader(
-              title: 'أهلاً ${user.name}',
-              subtitle: '$branch — أمين الفرع',
-              margin: EdgeInsets.zero,
-              stats: _totals.isEmpty
-                  ? const []
-                  : [
-                      HeaderStat('أماكن', '${_totals['places'] ?? 0}'),
-                      HeaderStat('خدام', '${_totals['servants'] ?? 0}'),
-                      HeaderStat('مخدومين', '${_totals['people'] ?? 0}'),
-                    ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-            child: Column(
-              children: [
-                _chipRow(0, 4),
-                const SizedBox(height: AppSpace.s),
-                _chipRow(4, _sections.length),
-              ],
-            ),
-          ),
+          // كارت الترحيب والأرقام اتشال من الشاشة دي بس
+          _tabsRow(),
           const Divider(height: 1),
           Expanded(child: _body()),
         ],

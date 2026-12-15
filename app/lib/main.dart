@@ -8,6 +8,7 @@ import 'screens/owner_home_screen.dart';
 import 'reminder.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'theme_mode.dart';
 
 // للتجربة والمراجعة بس: دخول تلقائي لو البناء اتعمل بـ--dart-define=DEMO_USER=...
 const _demoUser = String.fromEnvironment('DEMO_USER');
@@ -26,23 +27,27 @@ Future<void> main() async {
   }
   // التذكير المحلي على أندرويد؛ على الويب والآيفون بيرجع فوراً من غير حاجة
   await ReminderService.init();
-  runApp(AppRoot(session: session));
+  final themeMode = await ThemeModeController.load();
+  runApp(AppRoot(session: session, themeMode: themeMode));
 }
 
 class AppRoot extends StatelessWidget {
-  const AppRoot({super.key, required this.session});
+  const AppRoot({super.key, required this.session, required this.themeMode});
 
   final Session session;
+  final ThemeModeController themeMode;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return AnimatedBuilder(
+      animation: themeMode,
+      builder: (context, _) => MaterialApp(
       title: 'خدمة أنبا إبرام',
       debugShowCheckedModeBanner: false,
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
       // الوضع الغامق جاهز، وهيتفتح بعد ما الشاشات تتظبط عليه
-      themeMode: _forceDark ? ThemeMode.dark : ThemeMode.system,
+      themeMode: _forceDark ? ThemeMode.dark : themeMode.mode,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
@@ -68,6 +73,7 @@ class AppRoot extends StatelessWidget {
           }
           return HomeScreen(key: ValueKey('home-${user.id}'), session: session);
         },
+      ),
       ),
     );
   }
