@@ -739,3 +739,50 @@ export async function lastLocationChange(sql, placeId) {
   `;
   return rows[0] ?? null;
 }
+
+export async function personWithPlace(sql, personId) {
+  const rows = await sql`
+    select pe.id, pe.name, pe.phone, pe.college, pe.study_year, pe.town, pe.relation, pe.is_active,
+           pe.place_id, p.branch_id, p.address, p.floor, p.apartment_no
+    from people pe join places p on p.id = pe.place_id
+    where pe.id = ${personId}::uuid and pe.is_active
+    limit 1
+  `;
+  return rows[0] ?? null;
+}
+
+export async function personVisits(sql, personId) {
+  return await sql`
+    select v.id, v.visited_at, v.notes, c.name as campaign_name
+    from visit_people vp
+    join visits v on v.id = vp.visit_id
+    left join campaigns c on c.id = v.campaign_id
+    where vp.person_id = ${personId}::uuid
+    order by v.visited_at desc
+    limit 20
+  `;
+}
+
+export async function updatePerson(sql, { id, name, phone, college, studyYear, town, relation }) {
+  const rows = await sql`
+    update people set
+      name = coalesce(${name}, name),
+      phone = coalesce(${phone}, phone),
+      college = coalesce(${college}, college),
+      study_year = coalesce(${studyYear}, study_year),
+      town = coalesce(${town}, town),
+      relation = coalesce(${relation}, relation)
+    where id = ${id}::uuid and is_active
+    returning id, name, phone, college, study_year, town, relation
+  `;
+  return rows[0] ?? null;
+}
+
+export async function deactivatePerson(sql, id) {
+  const rows = await sql`
+    update people set is_active = false
+    where id = ${id}::uuid and is_active
+    returning id
+  `;
+  return rows[0] ?? null;
+}

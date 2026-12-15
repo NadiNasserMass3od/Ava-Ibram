@@ -134,6 +134,11 @@ export async function handle(request, env, sql, now = new Date()) {
     m = path.match(/^\/api\/places\/([^/]+)\/people$/);
     if (m && request.method === 'POST') return await addPersonToPlace(request, sql, user, m[1], cors);
 
+    m = path.match(/^\/api\/people\/([^/]+)$/);
+    if (m && request.method === 'GET') return await personDetail(sql, user, m[1], cors);
+    if (m && request.method === 'PATCH') return await personUpdate(request, sql, user, m[1], cors);
+    if (m && request.method === 'DELETE') return await personDelete(sql, user, m[1], cors);
+
     m = path.match(/^\/api\/places\/([^/]+)\/location$/);
     if (m && request.method === 'POST') {
       return await setLocation(request, sql, user, m[1], cors);
@@ -457,6 +462,90 @@ async function placesList(sql, user, url, today, cors) {
       ? await repo.listPlacesForServant(sql, null, user.id)
       : await repo.listPlacesForAdmin(sql, null, scope);
   return json({ campaign: null, places }, 200, cors);
+}
+
+
+// ---------- المخدومين: التفاصيل والتعديل والحذف ----------
+// الصلاحية: اللي إيده على المكان (الخادم المسؤول أو المسؤولين)، والتحقق هنا في الباك إند.
+async function personAccess(sql, user, personId) {
+  if (!isUuid(personId)) return null;
+  const person = await repo.personWithPlace(sql, personId);
+  if (!person) return null;
+  const scope = branchScope(user);
+  const place =
+    user.role === 'servant'
+      ? await repo.placeForServant(sql, null, person.place_id, user.id)
+      : await repo.placeForAdmin(sql, null, person.place_id, scope);
+  if (!place) return null;
+  return person;
+}
+
+async function personDetail(sql, user, personId, cors) {
+  const person = await personAccess(sql, user, personId);
+  if (!person) return json({ error: 'not_found' }, 404, cors);
+  const visits = await repo.personVisits(sql, person.id);
+  return json(
+    {
+      person: {
+        id: person.id,
+        name: person.name,
+        phone: person.phone,
+        college: person.college,
+        study_year: person.study_year,
+        town: person.town,
+        relation: person.relation,
+        place_id: person.place_id,
+        place_address: person.address,
+        place_floor: person.floor,
+        place_apartment_no: person.apartment_no,
+      },
+      visits,
+    },
+    200,
+    cors,
+  );
+}
+
+function cleanText(value, max) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text) return null;
+  return text.slice(0, max);
+}
+
+async function personUpdate(request, sql, user, personId, cors) {
+  const person = await personAccess(sql, user, personId);
+  if (!person) return json({ error: 'not_found' }, 404, cors);
+  const body = await readJson(request);
+  const name = body.name === undefined ? null : cleanText(body.name, 120);
+  if (body.name !== undefined && !name) return json({ error: 'missing_name' }, 400, cors);
+  const phone = body.phone === undefined ? null : cleanText(body.phone, 30);
+  const college = body.college === undefined ? null : cleanText(body.college, 120);
+  const town = body.town === undefined ? null : cleanText(body.town, 120);
+  const relation = body.relation === undefined ? null : cleanText(body.relation, 60);
+  const studyYear = body.study_year === undefined || body.study_year === null || body.study_year === ''
+    ? null
+    : String(body.study_year).trim().slice(0, 30) || null;
+  if (phone && !/^[0-9+\s-]{6,20}$/.test(phone)) return json({ error: 'bad_phone' }, 400, cors);
+  const row = await repo.updatePerson(sql, {
+    id: person.id,
+    name,
+    phone,
+    college,
+    studyYear,
+    town,
+    relation,
+  });
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+  return json({ person: row }, 200, cors);
+}
+
+async function personDelete(sql, user, personId, cors) {
+  const person = await personAccess(sql, user, personId);
+  if (!person) return json({ error: 'not_found' }, 404, cors);
+  const row = await repo.deactivatePerson(sql, person.id);
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+  return json({ deleted: { id: row.id } }, 200, cors);
 }
 
 async function placeDetail(sql, user, placeId, url, today, cors) {
