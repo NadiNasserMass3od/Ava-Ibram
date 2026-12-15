@@ -7,6 +7,7 @@ import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'person_detail_screen.dart';
 import 'place_history_screen.dart';
 import 'visit_screen.dart';
 
@@ -531,6 +532,14 @@ class _PlaceScreenState extends State<PlaceScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 dense: true,
+                onTap: () async {
+                  final changed = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => PersonDetailScreen(session: widget.session, personId: person.id),
+                    ),
+                  );
+                  if (changed == true) _load();
+                },
                 title: Text(person.name),
                 subtitle: (person.phone == null || person.phone!.isEmpty) ? null : Text(person.phone!),
                 trailing: IconButton(
