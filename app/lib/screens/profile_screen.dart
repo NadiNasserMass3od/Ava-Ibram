@@ -322,9 +322,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          if (ReminderService.supported) ...[
-            const SizedBox(height: 12),
-            Card(
+          const SizedBox(height: 12),
+          Card(
               child: Column(
                 children: [
                   SwitchListTile(
@@ -332,7 +331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: const Text('تذكير يومي'),
                     subtitle: const Text('على الموبايل بس، لو لسه عندك أماكن ما اتفتدتش'),
                     value: _reminder.enabled,
-                    onChanged: _busy ? null : _toggleReminder,
+                    onChanged: (_busy || !ReminderService.supported) ? null : _toggleReminder,
                   ),
                   if (_reminder.enabled)
                     ListTile(
@@ -341,8 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       trailing: Text(_reminder.label, style: const TextStyle(fontWeight: FontWeight.bold)),
                       onTap: _busy ? null : _pickTime,
                     ),
-                  if (_reminder.enabled)
-                    Padding(
+                  Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -397,8 +395,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                 ],
               ),
-            ),
-          ],
+          ),
           const SizedBox(height: 12),
           _ThemeCard(),
           const SizedBox(height: 12),
