@@ -148,116 +148,6 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
     }
   }
 
-  Future<void> _addPerson(AdminPlace place) async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final collegeCtrl = TextEditingController();
-    final yearCtrl = TextEditingController();
-    final townCtrl = TextEditingController();
-    String? err;
-    var busy = false;
-
-    final res = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) {
-          Future<void> submit() async {
-            if (busy) return;
-            if (nameCtrl.text.trim().isEmpty) {
-              setLocal(() => err = 'اكتب الاسم');
-              return;
-            }
-            setLocal(() {
-              busy = true;
-              err = null;
-            });
-            try {
-              await widget.session.api.post('/api/admin/places/${place.id}/people', {
-                'name': nameCtrl.text.trim(),
-                'phone': phoneCtrl.text.trim(),
-                'college': collegeCtrl.text.trim(),
-                'study_year': yearCtrl.text.trim(),
-                'town': townCtrl.text.trim(),
-              });
-              if (ctx.mounted) Navigator.of(ctx).pop(true);
-            } on ApiException catch (e) {
-              setLocal(() {
-                busy = false;
-                err = e.message;
-              });
-            } catch (e) {
-              setLocal(() {
-                busy = false;
-                err = 'حصلت مشكلة: $e';
-              });
-            }
-          }
-
-          return AlertDialog(
-            title: const Text('مخدوم جديد'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(place.address, style: TextStyle(fontSize: 12, color: context.mutedText)),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'الاسم'),
-                  ),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'التليفون (اختياري)'),
-                  ),
-                  TextField(
-                    controller: collegeCtrl,
-                    decoration: const InputDecoration(labelText: 'الكلية (اختياري)'),
-                  ),
-                  TextField(
-                    controller: yearCtrl,
-                    decoration: const InputDecoration(labelText: 'السنة الدراسية (اختياري)'),
-                  ),
-                  TextField(
-                    controller: townCtrl,
-                    decoration: const InputDecoration(labelText: 'البلدة (اختياري)'),
-                  ),
-                  if (err != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13)),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: busy ? null : () => Navigator.of(ctx).pop(),
-                child: const Text('إلغاء'),
-              ),
-              FilledButton(
-                onPressed: busy ? null : submit,
-                child: busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('أضف'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-
-    nameCtrl.dispose();
-    phoneCtrl.dispose();
-    collegeCtrl.dispose();
-    yearCtrl.dispose();
-    townCtrl.dispose();
-    if (res == true && mounted) {
-      showInfo(context, 'اتضاف المخدومين');
-      _load();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -300,8 +190,11 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                                   ].join(' · '),
                                   style: const TextStyle(fontSize: 12),
                                 ),
-                                trailing: const Icon(Icons.person_add_alt_1, size: 20),
-                                onTap: () => _addPerson(p),
+                                trailing: Icon(Icons.people_outline, size: 20, color: context.mutedText),
+                                onTap: () => showInfo(
+                                  context,
+                                  'إضافة المخدومين بقت من الخادم المسؤول عن المكان',
+                                ),
                               ),
                             );
                           },

@@ -26,6 +26,7 @@ class PlaceScreen extends StatefulWidget {
 
 class _PlaceScreenState extends State<PlaceScreen> {
   PlaceDetail? _place;
+  List<Map<String, dynamic>> _history = const [];
   bool _loading = true;
   bool _savingLocation = false;
   Object? _error;
@@ -50,6 +51,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         _place = PlaceDetail.fromJson(res);
         _loading = false;
       });
+      await _loadHistory();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -62,23 +64,233 @@ class _PlaceScreenState extends State<PlaceScreen> {
   Future<void> _saveLocation() async {
     if (_savingLocation) return;
     setState(() => _savingLocation = true);
+    Position? position;
     try {
-      final position = await _currentPosition();
-      await widget.session.api.post('/api/places/${widget.placeId}/location', {
-        'campaign_id': widget.campaignId,
-        'lat': position.latitude,
-        'lon': position.longitude,
-        'accuracy_m': position.accuracy,
-      });
+      position = await _currentPosition();
+      await _sendLocation(position, confirm: false);
       if (!mounted) return;
       showInfo(context, 'الموقع اتحفظ بدقة ${position.accuracy.toStringAsFixed(0)} متر');
       await _load();
+      await _loadHistory();
     } on ApiException catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      if (e.code == 'location_exists' && e.body != null) {
+        final ok = await _confirmReplace(e.body!);
+        if (ok == true) {
+          try {
+            await _sendLocation(position!, confirm: true);
+            if (!mounted) return;
+            showInfo(context, 'الموقع اتغيّر، والقديم محفوظ في السجل');
+            await _load();
+            await _loadHistory();
+          } catch (e2) {
+            if (mounted) showError(context, e2);
+          }
+        }
+      } else {
+        showError(context, e);
+      }
     } catch (_) {
       if (mounted) showInfo(context, 'مقدرتش أقرأ الموقع، جرّب تاني');
     } finally {
       if (mounted) setState(() => _savingLocation = false);
+    }
+  }
+
+  Future<void> _sendLocation(Position position, {required bool confirm}) async {
+    await widget.session.api.post('/api/places/${widget.placeId}/location', {
+      'campaign_id': widget.campaignId,
+      'lat': position.latitude,
+      'lon': position.longitude,
+      'accuracy_m': position.accuracy,
+      if (confirm) 'confirm': true,
+    });
+  }
+
+  /// قبل ما نستبدل موقع محفوظ، بنوري القديم والجديد والدقة ونسأل
+  Future<bool?> _confirmReplace(Map<String, dynamic> body) {
+    final current = (body['current'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final next = (body['next'] as Map?)?.cast<String, dynamic>() ?? const {};
+    String fmt(dynamic lat, dynamic lon, dynamic acc) {
+      final la = lat is num ? lat.toStringAsFixed(6) : '$lat';
+      final lo = lon is num ? lon.toStringAsFixed(6) : '$lon';
+      final a = acc is num ? ' · دقة ${acc.toStringAsFixed(0)} م' : '';
+      return '$la, $lo$a';
+    }
+
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('المكان عليه موقع محفوظ'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('الموقع القديم:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            Text(fmt(current['lat'], current['lon'], current['accuracy_m']),
+                style: TextStyle(fontSize: 12, color: ctx.mutedText)),
+            const SizedBox(height: 10),
+            const Text('الموقع الجديد:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            Text(fmt(next['lat'], next['lon'], next['accuracy_m']),
+                style: TextStyle(fontSize: 12, color: ctx.mutedText)),
+            const SizedBox(height: 12),
+            Text(
+              'لو أكدت، الجديد هو اللي هيتحفظ، والقديم هيفضل في سجل المكان وتقدر ترجع له.',
+              style: TextStyle(fontSize: 12, color: ctx.mutedText),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('سيب القديم')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('استبدله')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final res = await widget.session.api.get('/api/places/${widget.placeId}/location/history');
+      if (!mounted) return;
+      setState(() {
+        _history = ((res['history'] as List?) ?? const [])
+            .map((e) => (e as Map).cast<String, dynamic>())
+            .toList();
+      });
+    } catch (_) {
+      // السجل مش أساسي، لو فشل بنكمّل
+    }
+  }
+
+  Future<void> _restoreLocation() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('رجوع للموقع القديم'),
+        content: const Text('هنرجّع آخر موقع كان محفوظ قبل التغيير الأخير.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('لا')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('رجّع')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.session.api.post('/api/places/${widget.placeId}/location/restore', {});
+      if (!mounted) return;
+      showInfo(context, 'رجعنا للموقع القديم');
+      await _load();
+      await _loadHistory();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _editDetails() async {
+    final p = _place;
+    if (p == null) return;
+    final buildingCtrl = TextEditingController(text: p.buildingNo ?? '');
+    final floorCtrl = TextEditingController(text: p.floor ?? '');
+    final aptCtrl = TextEditingController(text: p.apartmentNo ?? '');
+    final notesCtrl = TextEditingController(text: p.notes ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تفاصيل المكان'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: buildingCtrl, decoration: const InputDecoration(labelText: 'رقم العمارة')),
+              TextField(controller: floorCtrl, decoration: const InputDecoration(labelText: 'الدور')),
+              TextField(controller: aptCtrl, decoration: const InputDecoration(labelText: 'رقم الشقة')),
+              TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'ملاحظة')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('احفظ')),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) {
+      buildingCtrl.dispose();
+      floorCtrl.dispose();
+      aptCtrl.dispose();
+      notesCtrl.dispose();
+      return;
+    }
+    try {
+      await widget.session.api.post('/api/places/${widget.placeId}/details', {
+        'building_no': buildingCtrl.text.trim(),
+        'floor': floorCtrl.text.trim(),
+        'apartment_no': aptCtrl.text.trim(),
+        'notes': notesCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      showInfo(context, 'اتحفظت تفاصيل المكان');
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      buildingCtrl.dispose();
+      floorCtrl.dispose();
+      aptCtrl.dispose();
+      notesCtrl.dispose();
+    }
+  }
+
+  Future<void> _addPerson() async {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final collegeCtrl = TextEditingController();
+    final yearCtrl = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة مخدوم'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'الاسم')),
+              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'التليفون (اختياري)')),
+              TextField(controller: collegeCtrl, decoration: const InputDecoration(labelText: 'الكلية (اختياري)')),
+              TextField(controller: yearCtrl, decoration: const InputDecoration(labelText: 'السنة الدراسية (اختياري)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('أضف')),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) {
+      nameCtrl.dispose();
+      phoneCtrl.dispose();
+      collegeCtrl.dispose();
+      yearCtrl.dispose();
+      return;
+    }
+    try {
+      await widget.session.api.post('/api/places/${widget.placeId}/people', {
+        'name': nameCtrl.text.trim(),
+        'phone': phoneCtrl.text.trim(),
+        'college': collegeCtrl.text.trim(),
+        'study_year': yearCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      showInfo(context, 'اتضاف المخدوم');
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      nameCtrl.dispose();
+      phoneCtrl.dispose();
+      collegeCtrl.dispose();
+      yearCtrl.dispose();
     }
   }
 
@@ -167,8 +379,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 const SizedBox(height: 6),
                 Text(
                   [
-                    if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
+                    if (p.buildingNo != null && p.buildingNo!.isNotEmpty) 'عمارة ${p.buildingNo}',
                     if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
+                    if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                   ].join(' — '),
                   style: TextStyle(color: context.mutedText, fontSize: 13),
                 ),
@@ -209,6 +422,17 @@ class _PlaceScreenState extends State<PlaceScreen> {
                       icon: const Icon(Icons.map_outlined, size: 18),
                       label: const Text('افتح الخريطة'),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: _editDetails,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('تفاصيل المكان'),
+                    ),
+                    if (_history.isNotEmpty && _history.first['prev_lat'] != null)
+                      OutlinedButton.icon(
+                        onPressed: _restoreLocation,
+                        icon: const Icon(Icons.undo, size: 18),
+                        label: const Text('رجّع الموقع القديم'),
+                      ),
                   ],
                 ),
                 if (!p.campaignOpen) ...[
@@ -264,13 +488,38 @@ class _PlaceScreenState extends State<PlaceScreen> {
               ),
             ),
           ),
+        if (_history.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Text('سجل تغييرات الموقع', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const SizedBox(height: 6),
+          ..._history.take(5).map((h) {
+            final who = '${h['changed_by_name'] ?? 'حد'}';
+            final when = formatDateTime(h['changed_at'] as String?);
+            final acc = h['accuracy_m'];
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(
+                '${h['restored'] == true ? 'رجوع' : 'تغيير'} — $who · $when'
+                '${acc is num ? ' · دقة ${acc.toStringAsFixed(0)} م' : ''}',
+                style: TextStyle(fontSize: 12, color: context.mutedText),
+              ),
+            );
+          }),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [
             const Expanded(
               child: Text('المخدومين', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             ),
-            Text('المخدومين ${p.people.length}', style: TextStyle(fontSize: 12, color: context.mutedText)),
+            if (widget.session.user?.role == 'servant')
+              TextButton.icon(
+                onPressed: _addPerson,
+                icon: const Icon(Icons.person_add_alt_1, size: 18),
+                label: const Text('إضافة مخدوم'),
+              )
+            else
+              Text('${p.people.length}', style: TextStyle(fontSize: 12, color: context.mutedText)),
           ],
         ),
         const SizedBox(height: 8),

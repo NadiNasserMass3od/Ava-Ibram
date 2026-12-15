@@ -5,9 +5,11 @@ import 'package:http/http.dart' as http;
 import 'config.dart';
 
 class ApiException implements Exception {
-  ApiException(this.status, this.code);
+  ApiException(this.status, this.code, [this.body]);
   final int status;
   final String code;
+  /// جسم الرد كامل — بعض الأخطاء بترجّع بيانات معاها (زي الإحداثيات القديمة والجديدة)
+  final Map<String, dynamic>? body;
 
   String get message {
     switch (code) {
@@ -39,6 +41,12 @@ class ApiException implements Exception {
         return 'الطلب ناقص رقم الزيارة، جرّب تاني';
       case 'forbidden':
         return 'مالكش صلاحية للعملية دي';
+      case 'location_exists':
+        return 'المكان ده عليه موقع محفوظ بالفعل';
+      case 'nothing_to_restore':
+        return 'مفيش موقع قديم نرجع له';
+      case 'servant_only':
+        return 'إضافة المخدومين من حق الخادم المسؤول عن المكان';
       case 'username_taken':
         return 'اليوزر ده مستخدم قبل كده';
       case 'location_off':
@@ -93,7 +101,7 @@ class Api {
 
     if (res.statusCode >= 400) {
       final code = (decoded is Map && decoded['error'] is String) ? decoded['error'] as String : 'server_error';
-      throw ApiException(res.statusCode, code);
+      throw ApiException(res.statusCode, code, decoded is Map<String, dynamic> ? decoded : null);
     }
     return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
   }

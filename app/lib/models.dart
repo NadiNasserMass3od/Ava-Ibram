@@ -146,6 +146,7 @@ class PlaceDetail {
   PlaceDetail({
     required this.id,
     required this.address,
+    this.buildingNo,
     this.floor,
     this.apartmentNo,
     this.lat,
@@ -166,6 +167,7 @@ class PlaceDetail {
 
   final String id;
   final String address;
+  final String? buildingNo;
   final String? floor;
   final String? apartmentNo;
   final double? lat;
@@ -195,6 +197,7 @@ class PlaceDetail {
     return PlaceDetail(
       id: '${place['id']}',
       address: '${place['address'] ?? ''}',
+      buildingNo: place['building_no'] as String?,
       floor: place['floor'] as String?,
       apartmentNo: place['apartment_no'] as String?,
       lat: place['lat'] == null ? null : (place['lat'] as num).toDouble(),
