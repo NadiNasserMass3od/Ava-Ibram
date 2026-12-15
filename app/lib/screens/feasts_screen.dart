@@ -189,6 +189,13 @@ class _FeastsScreenState extends State<FeastsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الأعياد')),
+      body: _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return ErrorView(error: _error!, onRetry: _load);
 
@@ -199,7 +206,7 @@ class _FeastsScreenState extends State<FeastsScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
           Card(
             child: Column(
@@ -232,7 +239,12 @@ class _FeastsScreenState extends State<FeastsScreen> {
           const SizedBox(height: 12),
           Text(
             'عيد النهاردة',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title, color: context.brandColor),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: AppFontSize.title,
+              color: context.brandColor,
+              decoration: TextDecoration.none,
+            ),
           ),
           const SizedBox(height: 8),
           if (today.isEmpty)
@@ -249,7 +261,7 @@ class _FeastsScreenState extends State<FeastsScreen> {
             for (final row in today) _personRow(row, celebrate: true),
           if (month.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('باقي الشهر', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body, color: context.mutedText)),
+            Text('باقي الشهر', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title, color: context.brandColor, decoration: TextDecoration.none)),
             const SizedBox(height: 8),
             for (final row in month) _personRow(row),
           ],
@@ -277,7 +289,7 @@ class _FeastsScreenState extends State<FeastsScreen> {
                   children: [
                     Icon(Icons.calendar_month_outlined, size: AppIconSize.inline, color: context.brandColor),
                     const SizedBox(width: 6),
-                    Text(_months[m - 1], style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(_months[m - 1], style: TextStyle(fontWeight: FontWeight.bold, color: context.brandColor, decoration: TextDecoration.none)),
                     const SizedBox(width: 6),
                     Text(
                       '(${byMonth[m]!.length})',

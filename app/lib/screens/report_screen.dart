@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../session.dart';
+import 'branch_report_screen.dart';
 import '../theme.dart';
 import '../ui.dart';
 
@@ -25,7 +26,6 @@ class _ReportScreenState extends State<ReportScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -84,9 +84,6 @@ class _ReportScreenState extends State<ReportScreen> {
                       SearchFilterBar(
                         controller: _searchCtrl,
                         hint: 'دوّر باسم المكان أو الفرع',
-                        filters: const ['الكل', 'فيه مخدومين', 'فاضي'],
-                        selected: _filter,
-                        onFilter: (f) => setState(() => _filter = f),
                         onChanged: (v) => setState(() => _q = v),
                       ),
                       if (widget.owner)
@@ -105,7 +102,17 @@ class _ReportScreenState extends State<ReportScreen> {
                           ],
                         ),
                       const SizedBox(height: 8),
-                      for (final b in _branches) _BranchReport(branch: b, n: _n, query: _q, filter: _filter),
+                      for (final b in _branches)
+                        _BranchReport(
+                          branch: b,
+                          n: _n,
+                          query: _q,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BranchReportScreen(session: widget.session, branch: b),
+                            ),
+                          ),
+                        ),
                       if (_branches.isEmpty)
                         Padding(
                           padding: EdgeInsets.all(24),
@@ -123,11 +130,11 @@ class _ReportScreenState extends State<ReportScreen> {
 }
 
 class _BranchReport extends StatelessWidget {
-  const _BranchReport({required this.branch, required this.n, this.query = '', this.filter = 'الكل'});
+  const _BranchReport({required this.branch, required this.n, this.query = '', this.onTap});
   final Map<String, dynamic> branch;
   final int Function(dynamic) n;
   final String query;
-  final String filter;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -136,18 +143,16 @@ class _BranchReport extends StatelessWidget {
         .map((e) => (e as Map).cast<String, dynamic>())
         .toList();
     final places = all.where((p) {
-      final hit = q.isEmpty ||
-          '${p['address'] ?? ''}'.toLowerCase().contains(q) ||
+      if (q.isEmpty) return true;
+      return '${p['address'] ?? ''}'.toLowerCase().contains(q) ||
           '${branch['branch_name'] ?? ''}'.toLowerCase().contains(q);
-      if (!hit) return false;
-      if (filter == 'فيه مخدومين') return n(p['people']) > 0;
-      if (filter == 'فاضي') return n(p['people']) == 0;
-      return true;
     }).toList();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -161,6 +166,7 @@ class _BranchReport extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title),
                   ),
                 ),
+                Icon(Icons.chevron_left, size: AppIconSize.inline, color: context.mutedText),
               ],
             ),
             const SizedBox(height: 12),
@@ -200,6 +206,7 @@ class _BranchReport extends StatelessWidget {
                   ),
                 ),
           ],
+        ),
         ),
       ),
     );

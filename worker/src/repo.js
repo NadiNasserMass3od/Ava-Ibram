@@ -726,6 +726,7 @@ export async function branchReport(sql, branchId) {
                       'id', p.id,
                       'address', p.address,
                       'apartment_no', p.apartment_no,
+                      'section', coalesce(p.section, 'boys'),
                       'people', (select count(*) from people pe where pe.place_id = p.id and pe.is_active)
                     ) order by p.address)
              from places p

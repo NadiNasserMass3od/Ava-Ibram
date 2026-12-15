@@ -284,6 +284,21 @@ export async function handle(request, env, sql, now = new Date()) {
 }
 
 // ---------- helpers ----------
+// تقرير الأمين على قسمه: بناخد سطر القسم من sections_detail ونستبدل بيه إجمالي الفرع
+function narrowBranchToSection(branch, section) {
+  const sec = (branch.sections_detail ?? []).find((s) => (s.section ?? 'boys') === section) ?? {};
+  const places = (branch.places_detail ?? []).filter((p) => (p.section ?? 'boys') === section);
+  return {
+    ...branch,
+    places: sec.places ?? places.length,
+    people: sec.people ?? places.reduce((sum, p) => sum + (p.people ?? 0), 0),
+    servants: sec.servants ?? 0,
+    admins: 0,
+    places_detail: places,
+    sections_detail: [sec],
+  };
+}
+
 
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -1189,7 +1204,10 @@ async function adminRoutes(request, sql, user, url, path, cors) {
 
   if (path === '/api/admin/report' && request.method === 'GET') {
     const branchId = targetBranch(user, url, null) ?? scope;
-    const branches = await repo.branchReport(sql, branchId);
+    let branches = await repo.branchReport(sql, branchId);
+    // أمين الفرع بيشوف قسمه بس: الأرقام والأماكن بتتفلتر على قسمه
+    const ownSection = targetSection(user, url, null);
+    if (ownSection) branches = branches.map((b) => narrowBranchToSection(b, ownSection));
     return json({ branches, totals: reportTotals(branches) }, 200, cors);
   }
 
