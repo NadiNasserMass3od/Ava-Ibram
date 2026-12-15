@@ -165,6 +165,18 @@ jobs:
           npm install --silent
           node scripts/ensure-owner.mjs
 
+      - name: Owner account check (مرة واحدة، لو db/OWNER_CHECK موجود)
+        if: env.HAS_DB == 'true' && env.HAS_OWNER == 'true'
+        working-directory: worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OWNER_PASSWORD: ${{ secrets.OWNER_PASSWORD }}
+          FIX_OWNER_PASSWORD: '1'
+        run: |
+          if [ ! -f ../db/OWNER_CHECK ]; then echo "مفيش فحص مطلوب"; exit 0; fi
+          npm install --silent
+          node scripts/diagnose-owner.mjs
+
       - name: Verify owner login (بيطبع كود الحالة بس، من غير أي سر)
         if: env.HAS_OWNER == 'true'
         env:
