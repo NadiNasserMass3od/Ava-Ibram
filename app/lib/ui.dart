@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 
@@ -54,4 +55,46 @@ class ErrorView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// كلمة السر المؤقتة بتظهر مرة واحدة بس، ومعاها زرار نسخ
+Future<void> showTempPassword(
+  BuildContext context, {
+  required String password,
+  required String accountLabel,
+}) async {
+  if (password.isEmpty) return;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('كلمة السر المؤقتة'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('الحساب: $accountLabel'),
+          const SizedBox(height: 8),
+          SelectableText(
+            password,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 2),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'دي بتظهر مرة واحدة بس. ابعتها للخادم، وأول دخول هيفرض عليه يغيرها.',
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: password));
+            if (context.mounted) Navigator.of(context).pop();
+          },
+          child: const Text('انسخ'),
+        ),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('تمام')),
+      ],
+    ),
+  );
 }

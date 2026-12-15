@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+
+import '../session.dart';
+import 'admin_assign_screen.dart';
+import 'admin_campaigns_screen.dart';
+import 'admin_places_screen.dart';
+import 'admin_servants_screen.dart';
+import 'profile_screen.dart';
+
+/// لوحة أمين الفرع: الخدام والحسابات، الحملات، الإسناد، الأماكن والنفر
+class AdminHomeScreen extends StatelessWidget {
+  const AdminHomeScreen({super.key, required this.session});
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = session.user!;
+    final branch = user.branchName.isEmpty ? 'الخدمة' : user.branchName;
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('إدارة $branch'),
+          actions: [
+            IconButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => ProfileScreen(session: session)),
+              ),
+              icon: const Icon(Icons.account_circle_outlined),
+              tooltip: 'بياناتي',
+            ),
+          ],
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(text: 'الخدام'),
+              Tab(text: 'الحملات'),
+              Tab(text: 'الإسناد'),
+              Tab(text: 'الأماكن والنفر'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            AdminServantsScreen(session: session),
+            AdminCampaignsScreen(session: session),
+            AdminAssignScreen(session: session),
+            AdminPlacesScreen(session: session),
+          ],
+        ),
+      ),
+    );
+  }
+}

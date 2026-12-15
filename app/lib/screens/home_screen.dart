@@ -4,6 +4,7 @@ import '../models.dart';
 import '../reminder.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'admin_home_screen.dart';
 import 'places_screen.dart';
 import 'profile_screen.dart';
 
@@ -77,6 +78,14 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('خدمة أنبا إبرام'),
         actions: [
+          if (widget.session.user!.isAdmin)
+            IconButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => AdminHomeScreen(session: widget.session)),
+              ),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              tooltip: 'إدارة الفرع',
+            ),
           IconButton(
             onPressed: _openProfile,
             icon: const Icon(Icons.account_circle_outlined),

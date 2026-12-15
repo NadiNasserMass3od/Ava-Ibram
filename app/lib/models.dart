@@ -287,3 +287,118 @@ class OwnerOverview {
         visits: _int(j['visits']),
       );
 }
+
+/// صف في شاشة الخدام/الحسابات عند الأمين
+class ServantRow {
+  ServantRow({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.role,
+    this.phone,
+    this.active = true,
+    this.mustChange = false,
+    this.assignments = 0,
+  });
+
+  final String id;
+  final String name;
+  final String username;
+  final String role;
+  final String? phone;
+  final bool active;
+  final bool mustChange;
+  final int assignments;
+
+  String get roleLabel {
+    switch (role) {
+      case 'branch_admin':
+        return 'أمين فرع';
+      case 'service_admin':
+        return 'أمين خدمة';
+      case 'priest':
+        return 'كاهن';
+      default:
+        return 'خادم';
+    }
+  }
+
+  factory ServantRow.fromJson(Map<String, dynamic> j) => ServantRow(
+        id: '${j['id']}',
+        name: '${j['name'] ?? ''}',
+        username: '${j['username'] ?? ''}',
+        role: '${j['role'] ?? 'servant'}',
+        phone: j['phone'] as String?,
+        active: j['is_active'] != false,
+        mustChange: j['must_change_password'] == true,
+        assignments: _int(j['assignments']),
+      );
+}
+
+/// حملة زي ما شاشة الأمين بتشوفها (كل حملات الفرع)
+class AdminCampaign {
+  AdminCampaign({
+    required this.id,
+    required this.name,
+    required this.startsOn,
+    required this.endsOn,
+    this.status = 'open',
+    this.branchName,
+    this.placesTotal = 0,
+    this.placesDone = 0,
+    this.servantsCount = 0,
+  });
+
+  final String id;
+  final String name;
+  final String startsOn;
+  final String endsOn;
+  final String status;
+  final String? branchName;
+  final int placesTotal;
+  final int placesDone;
+  final int servantsCount;
+
+  bool get closed => status == 'closed';
+  int get percent => placesTotal == 0 ? 0 : ((placesDone * 100) / placesTotal).round();
+
+  factory AdminCampaign.fromJson(Map<String, dynamic> j) => AdminCampaign(
+        id: '${j['id']}',
+        name: '${j['name'] ?? ''}',
+        startsOn: '${j['starts_on'] ?? ''}'.split('T').first,
+        endsOn: '${j['ends_on'] ?? ''}'.split('T').first,
+        status: '${j['status'] ?? 'open'}',
+        branchName: j['branch_name'] as String?,
+        placesTotal: _int(j['places_total']),
+        placesDone: _int(j['places_done']),
+        servantsCount: _int(j['servants_count']),
+      );
+}
+
+/// مكان في شاشة الأماكن عند الأمين
+class AdminPlace {
+  AdminPlace({
+    required this.id,
+    required this.address,
+    this.floor,
+    this.apartmentNo,
+    this.people = 0,
+    this.hasLocation = false,
+  });
+
+  final String id;
+  final String address;
+  final String? floor;
+  final String? apartmentNo;
+  final int people;
+  final bool hasLocation;
+
+  factory AdminPlace.fromJson(Map<String, dynamic> j) => AdminPlace(
+        id: '${j['id']}',
+        address: '${j['address'] ?? ''}',
+        floor: j['floor'] as String?,
+        apartmentNo: j['apartment_no'] as String?,
+        people: _int(j['people']),
+        hasLocation: j['lat'] != null && j['lon'] != null,
+      );
+}
