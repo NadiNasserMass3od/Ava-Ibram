@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'utils/date_format.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -23,7 +25,7 @@ class ReminderSettings {
   /// الأيام اللي الإشعار بيوصل فيها. الافتراضي كل يوم.
   final Set<int> weekdays;
 
-  String get label => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  String get label => plainTime(hour, minute);
 
   bool get isEveryDay => weekdays.length == 7;
 
@@ -249,11 +251,7 @@ class FeastReminderSettings {
         minute: minute ?? this.minute,
       );
 
-  String get label {
-    final h = hour % 12 == 0 ? 12 : hour % 12;
-    final m = minute.toString().padLeft(2, '0');
-    return '$h:$m ${hour < 12 ? 'ص' : 'م'}';
-  }
+  String get label => plainTime(hour, minute);
 }
 
 class FeastReminderStore {

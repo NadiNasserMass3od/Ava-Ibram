@@ -359,11 +359,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             runSpacing: 8,
                             children: [
                               for (final day in kWeekdayNames)
-                                FilterChip(
-                                  label: Text(day.value),
-                                  selected: _reminder.weekdays.contains(day.key),
-                                  onSelected: _busy ? null : (on) => _toggleDay(day.key, on),
-                                ),
+                                Builder(builder: (context) {
+                                  final on = _reminder.weekdays.contains(day.key);
+                                  return FilterChip(
+                                    label: Text(day.value),
+                                    selected: on,
+                                    onSelected: _busy ? null : (v) => _toggleDay(day.key, v),
+                                    showCheckmark: false,
+                                    selectedColor: context.scheme.primary,
+                                    backgroundColor: context.scheme.surface,
+                                    side: BorderSide(color: on ? context.scheme.primary : context.hairline),
+                                    labelStyle: TextStyle(
+                                      fontSize: AppFontSize.caption,
+                                      fontWeight: on ? FontWeight.bold : FontWeight.normal,
+                                      color: on ? Colors.white : context.scheme.onSurface,
+                                    ),
+                                  );
+                                }),
                             ],
                           ),
                         ],

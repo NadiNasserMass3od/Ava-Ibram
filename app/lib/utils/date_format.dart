@@ -18,9 +18,18 @@ String formatDateTime(String? iso) {
   final dt = DateTime.tryParse(iso)?.toLocal();
   if (dt == null) return ltr(iso);
   final d = '${dt.year.toString().padLeft(4, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}';
-  final t = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-  return ltr('$d - $t');
+  return ltr('$d - ${plainTime(dt.hour, dt.minute)}');
 }
+
+/// الوقت بنظام ١٢ ساعة: 7:05 م / 7:05 ص — من غير أصفار زيادة في الساعة
+String plainTime(int hour, int minute) {
+  final h = hour % 12 == 0 ? 12 : hour % 12;
+  final m = minute.toString().padLeft(2, '0');
+  return '$h:$m ${hour < 12 ? 'ص' : 'م'}';
+}
+
+/// الوقت جاهز للعرض جوّه جملة عربية
+String formatTime(int hour, int minute) => ltr(plainTime(hour, minute));
 
 /// عزل اتجاه: بيخلّي الأرقام والتواريخ تتقرأ من الشمال لليمين جوّه الجملة العربية.
 /// LRI (U+2066) قبل النص و PDI (U+2069) بعده.
