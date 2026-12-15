@@ -796,6 +796,10 @@ async function addPersonToPlace(request, sql, user, placeId, cors) {
   const body = await readJson(request);
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
   if (!name) return json({ error: 'missing_name' }, 400, cors);
+  const birthRaw = body.birth_date === undefined || body.birth_date === null || body.birth_date === ''
+    ? null
+    : String(body.birth_date).slice(0, 10);
+  if (birthRaw && !/^\d{4}-\d{2}-\d{2}$/.test(birthRaw)) return json({ error: 'bad_birth_date' }, 400, cors);
   const person = await repo.addPerson(sql, {
     placeId,
     name,
@@ -804,6 +808,9 @@ async function addPersonToPlace(request, sql, user, placeId, cors) {
     studyYear: typeof body.study_year === 'string' ? body.study_year.trim() : null,
     town: typeof body.town === 'string' ? body.town.trim() : null,
     relation: typeof body.relation === 'string' ? body.relation.trim() : null,
+    country: cleanText(body.country, 60),
+    fatherOfConfession: cleanText(body.father_of_confession, 120),
+    birthDate: birthRaw,
   });
   if (!person) return json({ error: 'server_error' }, 500, cors);
   return json({ person }, 201, cors);

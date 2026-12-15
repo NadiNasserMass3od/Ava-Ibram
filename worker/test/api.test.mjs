@@ -873,3 +873,40 @@ test('بياناتي: تاريخ الميلاد وأب الاعتراف والب
   const bad = await call('/api/me', { method: 'POST', token: mina.token, body: { birth_date: '10/11/2001' } });
   assert.equal(bad.status, 400);
 });
+
+test('إضافة مخدوم: البلد وأب الاعتراف وتاريخ الميلاد بيتحفظوا وبيرجعوا في التفاصيل', async () => {
+  const mina = await login('mina', 'Mina@2026');
+  const added = await call(`/api/places/${PLACE(1)}/people`, {
+    method: 'POST',
+    token: mina.token,
+    body: {
+      name: 'مخدوم بالبيانات',
+      phone: '01000000123',
+      country: 'مصر',
+      father_of_confession: 'أبونا أنطونيوس',
+      birth_date: '2001-11-10',
+    },
+  });
+  assert.equal(added.status, 201);
+  const detail = await call(`/api/people/${added.body.person.id}`, { token: mina.token });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.person.country, 'مصر');
+  assert.equal(detail.body.person.father_of_confession, 'أبونا أنطونيوس');
+  assert.ok(String(detail.body.person.birth_date).startsWith('2001-11-10'));
+
+  // تاريخ بصيغة غلط بيترفض
+  const bad = await call(`/api/places/${PLACE(1)}/people`, {
+    method: 'POST',
+    token: mina.token,
+    body: { name: 'تاريخ غلط', birth_date: '10/11/2001' },
+  });
+  assert.equal(bad.status, 400);
+
+  // تعديل بنفس القيم مش بيرجع خطأ
+  const same = await call(`/api/people/${added.body.person.id}`, {
+    method: 'PATCH',
+    token: mina.token,
+    body: { name: 'مخدوم بالبيانات', country: 'مصر' },
+  });
+  assert.equal(same.status, 200);
+});

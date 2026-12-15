@@ -219,10 +219,10 @@ class _PlaceScreenState extends State<PlaceScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: buildingCtrl, decoration: const InputDecoration(labelText: 'رقم العمارة')),
-              TextField(controller: floorCtrl, decoration: const InputDecoration(labelText: 'الدور')),
-              TextField(controller: aptCtrl, decoration: const InputDecoration(labelText: 'رقم الشقة')),
-              TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'ملاحظة')),
+              _gapField(buildingCtrl, 'رقم العمارة'),
+              _gapField(floorCtrl, 'الدور'),
+              _gapField(aptCtrl, 'رقم الشقة'),
+              _gapField(notesCtrl, 'ملاحظة'),
             ],
           ),
         ),
@@ -259,11 +259,26 @@ class _PlaceScreenState extends State<PlaceScreen> {
     }
   }
 
+  Widget _gapField(TextEditingController c, String label, {TextInputType? keyboard}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.s),
+      child: TextField(
+        controller: c,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+  }
+
   Future<void> _addPerson() async {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final collegeCtrl = TextEditingController();
     final yearCtrl = TextEditingController();
+    final townCtrl = TextEditingController();
+    final countryCtrl = TextEditingController();
+    final confessionCtrl = TextEditingController();
+    final birthCtrl = TextEditingController();
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -272,10 +287,14 @@ class _PlaceScreenState extends State<PlaceScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'الاسم')),
-              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'التليفون (اختياري)')),
-              TextField(controller: collegeCtrl, decoration: const InputDecoration(labelText: 'الكلية (اختياري)')),
-              TextField(controller: yearCtrl, decoration: const InputDecoration(labelText: 'السنة الدراسية (اختياري)')),
+              _gapField(nameCtrl, 'الاسم'),
+              _gapField(phoneCtrl, 'التليفون (اختياري)', keyboard: TextInputType.phone),
+              _gapField(collegeCtrl, 'الكلية (اختياري)'),
+              _gapField(yearCtrl, 'السنة الدراسية (اختياري)'),
+              _gapField(townCtrl, 'البلد (اختياري)'),
+              _gapField(countryCtrl, 'الدولة (اختياري)'),
+              _gapField(confessionCtrl, 'أب الاعتراف (اختياري)'),
+              _gapField(birthCtrl, 'تاريخ الميلاد (سنة-شهر-يوم)'),
             ],
           ),
         ),
@@ -285,30 +304,42 @@ class _PlaceScreenState extends State<PlaceScreen> {
         ],
       ),
     );
-    if (saved != true || !mounted) {
+    void disposeAll() {
       nameCtrl.dispose();
       phoneCtrl.dispose();
       collegeCtrl.dispose();
       yearCtrl.dispose();
+      townCtrl.dispose();
+      countryCtrl.dispose();
+      confessionCtrl.dispose();
+      birthCtrl.dispose();
+    }
+
+    if (saved != true || !mounted) {
+      disposeAll();
       return;
     }
     try {
-      await widget.session.api.post('/api/places/${widget.placeId}/people', {
+      final body = <String, dynamic>{
         'name': nameCtrl.text.trim(),
         'phone': phoneCtrl.text.trim(),
         'college': collegeCtrl.text.trim(),
         'study_year': yearCtrl.text.trim(),
-      });
+      };
+      if (townCtrl.text.trim().isNotEmpty) body['town'] = townCtrl.text.trim();
+      if (countryCtrl.text.trim().isNotEmpty) body['country'] = countryCtrl.text.trim();
+      if (confessionCtrl.text.trim().isNotEmpty) {
+        body['father_of_confession'] = confessionCtrl.text.trim();
+      }
+      if (birthCtrl.text.trim().isNotEmpty) body['birth_date'] = birthCtrl.text.trim();
+      await widget.session.api.post('/api/places/${widget.placeId}/people', body);
       if (!mounted) return;
       showInfo(context, 'اتضاف المخدوم');
       await _load();
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
-      nameCtrl.dispose();
-      phoneCtrl.dispose();
-      collegeCtrl.dispose();
-      yearCtrl.dispose();
+      disposeAll();
     }
   }
 

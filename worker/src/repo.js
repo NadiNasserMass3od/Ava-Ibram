@@ -465,12 +465,13 @@ export async function createPlace(sql, { branchId, address, floor, apartmentNo, 
   return rows[0] ?? null;
 }
 
-export async function addPerson(sql, { placeId, name, phone, college, studyYear, town, relation }) {
+export async function addPerson(sql, { placeId, name, phone, college, studyYear, town, relation, country, fatherOfConfession, birthDate }) {
   const rows = await sql`
-    insert into people (place_id, name, phone, college, study_year, town, relation)
-    select ${placeId}::uuid, ${name}, ${phone}, ${college}, ${studyYear}, ${town}, ${relation}
+    insert into people (place_id, name, phone, college, study_year, town, relation, country, father_of_confession, birth_date)
+    select ${placeId}::uuid, ${name}, ${phone}, ${college}, ${studyYear}, ${town}, ${relation},
+           ${country ?? null}, ${fatherOfConfession ?? null}, ${birthDate ?? null}::date
     where exists (select 1 from places p where p.id = ${placeId}::uuid)
-    returning id, name
+    returning id, name, country, father_of_confession, birth_date
   `;
   return rows[0] ?? null;
 }

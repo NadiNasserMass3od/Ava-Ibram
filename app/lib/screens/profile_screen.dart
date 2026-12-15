@@ -348,7 +348,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('تعديل بياناتي'),
-              subtitle: const Text('الاسم، اسم الدخول، التليفون'),
+              subtitle: const Text('الاسم، اسم الدخول، التليفون، الميلاد، أب الاعتراف، البلد'),
               trailing: const Icon(Icons.chevron_left),
               onTap: _editProfile,
             ),
