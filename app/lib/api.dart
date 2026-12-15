@@ -67,7 +67,30 @@ class Api {
   Api({this.token});
 
   String? token;
+
+  /// سياق المالك وهو بيتصفح فرع: أي طلب إداري بيتبعت بالفرع/القسم المختار
+  String? ctxBranchId;
+  String? ctxSection;
+
   final http.Client _client = http.Client();
+
+  static bool _scoped(String path) =>
+      path.startsWith('/api/admin') ||
+      path.startsWith('/api/assignments') ||
+      path.startsWith('/api/places') ||
+      path.startsWith('/api/servants') ||
+      path.startsWith('/api/campaigns');
+
+  Uri _uri(String path) {
+    final base = Uri.parse('${AppConfig.apiBase}$path');
+    if (!_scoped(path)) return base;
+    final extra = <String, String>{
+      if (ctxBranchId != null && ctxBranchId!.isNotEmpty) 'branch_id': ctxBranchId!,
+      if (ctxSection != null && ctxSection!.isNotEmpty) 'section': ctxSection!,
+    };
+    if (extra.isEmpty) return base;
+    return base.replace(queryParameters: {...base.queryParameters, ...extra});
+  }
 
   Future<Map<String, dynamic>> get(String path) => _send('GET', path);
 
@@ -79,7 +102,7 @@ class Api {
   Future<Map<String, dynamic>> patch(String path, Map<String, dynamic> body) => _send('PATCH', path, body: body);
 
   Future<Map<String, dynamic>> _send(String method, String path, {Map<String, dynamic>? body}) async {
-    final uri = Uri.parse('${AppConfig.apiBase}$path');
+    final uri = _uri(path);
     final headers = <String, String>{'Content-Type': 'application/json'};
     if (token != null && token!.isNotEmpty) headers['Authorization'] = 'Bearer $token';
 

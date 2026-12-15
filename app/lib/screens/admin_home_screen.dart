@@ -16,7 +16,11 @@ import 'report_screen.dart';
 /// لوحة أمين الفرع. كارت الترحيب اتشال، والأقسام بقت صف واحد
 /// أفقي بيتسحب، وكل تبويب فيه بحث وفلتر.
 class AdminHomeScreen extends StatefulWidget {
-  const AdminHomeScreen({super.key, required this.session});
+  const AdminHomeScreen({super.key, required this.session, this.branchId, this.branchName});
+
+  /// المالك بيتصفح فرع معين: بيتبعت الفرع + القسم المختار مع كل طلب
+  final String? branchId;
+  final String? branchName;
   final Session session;
 
   @override
@@ -37,10 +41,60 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
   int _index = 0;
 
+  /// قسم المالك المختار: null = الكل (أولاد + بنات)
+  String? _sec;
+
+  bool get _ownerMode => (widget.branchId ?? '').isNotEmpty;
+
+  void _applyCtx() {
+    widget.session.api.ctxBranchId = widget.branchId;
+    widget.session.api.ctxSection = _sec;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _applyCtx();
+  }
+
+  @override
+  void dispose() {
+    widget.session.api.ctxBranchId = null;
+    widget.session.api.ctxSection = null;
+    super.dispose();
+  }
+
   /// فلتر القسم: null = الكل، 'boys' / 'girls'
   String? _section;
 
 
+
+  Widget _sectionRow() {
+    const opts = <List<String?>>[
+      [null, 'الكل'],
+      ['boys', 'أولاد'],
+      ['girls', 'بنات'],
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(
+        children: [
+          for (final opt in opts)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(
+                label: Text(opt[1]!),
+                selected: _sec == opt[0],
+                onSelected: (_) => setState(() {
+                  _sec = opt[0];
+                  _applyCtx();
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _body() {
     switch (_index) {
@@ -128,7 +182,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user!;
-    final branch = user.branchName.isEmpty ? 'الخدمة' : user.branchName;
+    final branch = (widget.branchName ?? '').isNotEmpty
+        ? widget.branchName!
+        : (user.branchName.isEmpty ? 'الخدمة' : user.branchName);
     return Scaffold(
       appBar: AppBar(
         title: Text('إدارة $branch'),
@@ -145,11 +201,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       body: Column(
         children: [
           // كارت الترحيب والأرقام اتشال من الشاشة دي بس
+          // المالك بس هو اللي بيختار قسم: الأولاد لوحدهم أو البنات لوحدهم أو الاتنين
+          if (_ownerMode) _sectionRow(),
           _tabsRow(),
-          // فلتر القسم اتشال: الأمين مقفول على قسمه من السيرفر،
-          // والأولاد/بنات كتفصيل للمالك بس
           const Divider(height: 1),
-          Expanded(child: _body()),
+          Expanded(
+            child: KeyedSubtree(key: ValueKey('${_sec ?? 'all'}-$_index'), child: _body()),
+          ),
         ],
       ),
     );
