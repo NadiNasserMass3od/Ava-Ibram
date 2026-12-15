@@ -77,7 +77,7 @@ export async function updatePassword(sql, id, hash, salt, iterations) {
 
 // الحملات المفتوحة للخادم. أماكنه بتيجي من الإسناد السنوي (place_servants)،
 // والحملة بقت مجرد لفة بتاريخ فتح وقفل بيسجل عليها زياراته.
-export async function openCampaignsForServant(sql, servantId, branchId, today) {
+export async function openCampaignsForServant(sql, servantId, branchId, today, section = null) {
   const rows = await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status,
            (c.ends_on < ${today}::date) as ended,
@@ -89,24 +89,31 @@ export async function openCampaignsForServant(sql, servantId, branchId, today) {
     from campaigns c
     where c.status = 'open'
       and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
     order by c.starts_on desc, c.name
   `;
   return rows.map(withProgress);
 }
 
-export async function openCampaignsForAdmin(sql, branchId, today) {
+export async function openCampaignsForAdmin(sql, branchId, today, section = null) {
   const rows = await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status, c.branch_id, b.name as branch_name,
            (c.ends_on < ${today}::date) as ended,
-           (select count(*) from places p where p.is_active and p.branch_id = c.branch_id)::int as places_total,
-           (select count(distinct v.place_id) from visits v where v.campaign_id = c.id)::int as places_done,
+           (select count(*) from places p
+             where p.is_active and p.branch_id = c.branch_id
+               and (${section}::text is null or coalesce(p.section, 'boys') = ${section}))::int as places_total,
+           (select count(distinct v.place_id) from visits v join places p on p.id = v.place_id
+             where v.campaign_id = c.id
+               and (${section}::text is null or coalesce(p.section, 'boys') = ${section}))::int as places_done,
            (select count(distinct ps.servant_id)
               from place_servants ps join places p on p.id = ps.place_id
-             where p.branch_id = c.branch_id)::int as servants_count
+             where p.branch_id = c.branch_id
+               and (${section}::text is null or coalesce(p.section, 'boys') = ${section}))::int as servants_count
     from campaigns c
     join branches b on b.id = c.branch_id
     where c.status = 'open'
       and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
     order by c.starts_on desc, c.name
   `;
   return rows.map(withProgress);
@@ -270,10 +277,10 @@ export async function savePlaceLocation(sql, placeId, lat, lon, accuracy) {
   return rows[0] ?? null;
 }
 
-export async function createCampaign(sql, { branchId, name, startsOn, endsOn, openedBy }) {
+export async function createCampaign(sql, { branchId, name, startsOn, endsOn, openedBy, section = 'boys' }) {
   const rows = await sql`
-    insert into campaigns (branch_id, name, starts_on, ends_on, status, opened_by)
-    values (${branchId}::uuid, ${name}, ${startsOn}::date, ${endsOn}::date, 'open', ${openedBy}::uuid)
+    insert into campaigns (branch_id, name, starts_on, ends_on, status, opened_by, section)
+    values (${branchId}::uuid, ${name}, ${startsOn}::date, ${endsOn}::date, 'open', ${openedBy}::uuid, ${section})
     returning id, name, starts_on, ends_on, status
   `;
   return rows[0] ?? null;
@@ -305,12 +312,13 @@ export async function extendCampaign(sql, campaignId, newEndsOn, branchId) {
   return rows[0] ?? null;
 }
 
-export async function getCampaign(sql, campaignId, branchId) {
+export async function getCampaign(sql, campaignId, branchId, section = null) {
   const rows = await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status, c.branch_id
     from campaigns c
     where c.id = ${campaignId}::uuid
       and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
     limit 1
   `;
   return rows[0] ?? null;
@@ -327,7 +335,10 @@ export async function assignPlaceServant(sql, { placeId, servantId, branchId, is
       and exists (select 1 from servants s
                    where s.id = ${servantId}::uuid and s.is_active
                      and s.role = 'servant'
-                     and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))
+                     and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+                     -- مفيش ربط بين الأولاد والبنات: الخادم بيتسند على مكان قسمه بس
+                     and coalesce(s.section, 'boys') = (select coalesce(p2.section, 'boys')
+                                                          from places p2 where p2.id = ${placeId}::uuid))
     on conflict (place_id, servant_id) do update set is_primary = excluded.is_primary
     returning place_id, servant_id, is_primary
   `;
@@ -463,13 +474,14 @@ export async function insertServant(sql, { branchId, name, role, username, passw
   return rows[0] ?? null;
 }
 
-export async function listBranchServants(sql, branchId) {
+export async function listBranchServants(sql, branchId, section = null) {
   return await sql`
     select id, name, username, role, phone, is_active, must_change_password, section,
            (select count(*) from assignments a where a.servant_id = servants.id)::int as assignments
     from servants
     where (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
-      and role <> 'owner'
+      and role = 'servant'
+      and (${section}::text is null or coalesce(section, 'boys') = ${section})
     order by is_active desc, name
   `;
 }
@@ -518,7 +530,7 @@ export async function addPerson(sql, { placeId, name, phone, college, studyYear,
   return rows[0] ?? null;
 }
 
-export async function visitLog(sql, { branchId, campaignId, limit = 200 }) {
+export async function visitLog(sql, { branchId, campaignId, limit = 200, section = null }) {
   return await sql`
     select v.id, v.visited_at, v.notes,
            c.name as campaign_name, p.address, p.apartment_no,
@@ -534,12 +546,13 @@ export async function visitLog(sql, { branchId, campaignId, limit = 200 }) {
     join servants s on s.id = v.servant_id
     where (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
       and (${campaignId}::uuid is null or v.campaign_id = ${campaignId}::uuid)
+      and (${section}::text is null or coalesce(p.section, 'boys') = ${section})
     order by v.visited_at desc
     limit ${Math.min(Number(limit) || 200, 500)}
   `;
 }
 
-export async function attendanceForDay(sql, { branchId, day }) {
+export async function attendanceForDay(sql, { branchId, day, section = null }) {
   return await sql`
     select s.id as servant_id, s.name, s.role,
            coalesce(s.section, 'boys') as section,
@@ -548,6 +561,7 @@ export async function attendanceForDay(sql, { branchId, day }) {
     left join attendance a on a.servant_id = s.id and a.day = ${day}::date
     where s.is_active and s.role in ('servant', 'branch_admin')
       and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(s.section, 'boys') = ${section})
     order by s.name
   `;
 }
@@ -780,6 +794,56 @@ export async function updatePlaceDetails(sql, { placeId, buildingNo, floor, apar
      where id = ${placeId}::uuid
        and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
     returning id, address, building_no, floor, apartment_no, notes, details_updated_at
+  `;
+  return rows[0] ?? null;
+}
+
+// تعديل اسم المكان بس (مفيش أي حاجة تانية بتتغير)
+export async function renamePlace(sql, { placeId, address, userId, branchId, section = null }) {
+  const rows = await sql`
+    update places
+       set address = ${address},
+           updated_at = now()
+     where id = ${placeId}::uuid
+       and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
+       and (${section}::text is null or coalesce(section, 'boys') = ${section})
+    returning id, address
+  `;
+  return rows[0] ?? null;
+}
+
+// اللي هيتمسح مع المكان — عشان التحذير يورّي أرقام حقيقية
+export async function placeDeletePreview(sql, { placeId, branchId, section = null }) {
+  const rows = await sql`
+    select p.id, p.address,
+           (select count(*) from people pe where pe.place_id = p.id)::int as people,
+           (select count(*) from visits v where v.place_id = p.id)::int as visits,
+           (select count(*) from place_servants ps where ps.place_id = p.id)::int as servants
+    from places p
+    where p.id = ${placeId}::uuid
+      and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(p.section, 'boys') = ${section})
+  `;
+  return rows[0] ?? null;
+}
+
+// حذف المكان نهائي: المخدومين والزيارات والإسناد وسجل المواقع — كله في جملة واحدة
+export async function deletePlace(sql, { placeId, branchId, section = null }) {
+  const rows = await sql`
+    with target as (
+      select p.id from places p
+       where p.id = ${placeId}::uuid
+         and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
+         and (${section}::text is null or coalesce(p.section, 'boys') = ${section})
+    ),
+    d_visits as (delete from visits where place_id in (select id from target) returning 1),
+    d_people as (delete from people where place_id in (select id from target) returning 1),
+    d_servants as (delete from place_servants where place_id in (select id from target) returning 1),
+    d_place as (delete from places where id in (select id from target) returning id, address)
+    select (select count(*) from d_place)::int as deleted,
+           (select count(*) from d_people)::int as people,
+           (select count(*) from d_visits)::int as visits,
+           (select address from d_place limit 1) as address
   `;
   return rows[0] ?? null;
 }

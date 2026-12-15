@@ -116,7 +116,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       BrandHeader(
                         title: 'أهلاً ${user.name}',
-                        subtitle: '${user.roleLabel} — ${user.branchName}',
+                        subtitle: [
+                          '${user.roleLabel} — ${user.branchName}',
+                          if (user.sectionLabel.isNotEmpty) user.sectionLabel,
+                        ].join(' · '),
                         stats: user.isAdmin && _totals.isNotEmpty
                             ? [
                                 HeaderStat('أماكن', '${_totals['places'] ?? 0}'),

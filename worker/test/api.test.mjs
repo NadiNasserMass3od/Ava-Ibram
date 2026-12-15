@@ -528,7 +528,9 @@ test('١١. المالك: ينشئ فرع وأمين خدمة، والأمين �
 
   const list = await call('/api/admin/servants', { token: amirToken });
   assert.equal(list.status, 200);
-  assert.equal(list.body.servants.length, 2, 'الأمين + الخادم الجديد');
+  // قايمة الخدام فيها الخدام بس — أمين الفرع مش بيتعرض معاهم
+  assert.equal(list.body.servants.length, 1, 'الخادم الجديد بس');
+  assert.equal(list.body.servants[0].username, 'newservant');
 
   // المالك بيشوف الفروع كلها
   const branches = await call('/api/owner/branches', { token: owner.token });

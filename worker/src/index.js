@@ -87,7 +87,7 @@ export async function handle(request, env, sql, now = new Date()) {
     }
 
     if ((path === '/api/home' || path === '/api/campaigns') && request.method === 'GET') {
-      const campaigns = await campaignsFor(sql, user, todayInCairo(now));
+      const campaigns = await campaignsFor(sql, user, todayInCairo(now), url);
       return json({ user: publicUser(user), campaigns }, 200, cors);
     }
 
@@ -123,7 +123,7 @@ export async function handle(request, env, sql, now = new Date()) {
       const row =
         user.role === 'servant'
           ? await repo.placeForServant(sql, null, m[1], user.id)
-          : await repo.placeForAdmin(sql, null, m[1], scope);
+          : await repo.placeForAdmin(sql, null, m[1], scope, sectionScope(user));
       if (!row) return json({ error: 'not_found' }, 404, cors);
       return json({ history: await repo.locationHistory(sql, m[1]) }, 200, cors);
     }
@@ -496,17 +496,18 @@ async function changePassword(request, env, sql, user, cors) {
 
 // ---------- data ----------
 
-async function campaignsFor(sql, user, today) {
+async function campaignsFor(sql, user, today, url = null) {
+  const section = targetSection(user, url, null);
   if (user.role === 'servant') {
-    return await repo.openCampaignsForServant(sql, user.id, user.branch_id, today);
+    return await repo.openCampaignsForServant(sql, user.id, user.branch_id, today, section);
   }
-  return await repo.openCampaignsForAdmin(sql, branchScope(user), today);
+  return await repo.openCampaignsForAdmin(sql, branchScope(user), today, section);
 }
 
 async function campaignPlaces(sql, user, campaignId, today, cors, url = null) {
   if (!isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
   const scope = branchScope(user);
-  const campaignRow = await repo.getCampaign(sql, campaignId, scope);
+  const campaignRow = await repo.getCampaign(sql, campaignId, scope, targetSection(user, url, null));
   if (!campaignRow) return json({ error: 'not_found' }, 404, cors);
   const campaign = campaignView(campaignRow, today);
 
@@ -542,7 +543,7 @@ async function personAccess(sql, user, personId) {
   const place =
     user.role === 'servant'
       ? await repo.placeForServant(sql, null, person.place_id, user.id)
-      : await repo.placeForAdmin(sql, null, person.place_id, scope);
+      : await repo.placeForAdmin(sql, null, person.place_id, scope, sectionScope(user));
   if (!place) return null;
   return person;
 }
@@ -628,7 +629,7 @@ async function placeDetail(sql, user, placeId, url, today, cors) {
   if (user.role === 'servant') {
     row = await repo.placeForServant(sql, campaignId, placeId, user.id);
   } else {
-    row = await repo.placeForAdmin(sql, campaignId, placeId, scope);
+    row = await repo.placeForAdmin(sql, campaignId, placeId, scope, sectionScope(user));
   }
   // 404 من غير أي داتا: المكان اللي مش بتاعه مايتعرفش أصلاً
   if (!row) return json({ error: 'not_found' }, 404, cors);
@@ -680,7 +681,7 @@ async function setLocation(request, sql, user, placeId, cors) {
   const row =
     user.role === 'servant'
       ? await repo.placeForServant(sql, campaignId, placeId, user.id)
-      : await repo.placeForAdmin(sql, campaignId, placeId, scope);
+      : await repo.placeForAdmin(sql, campaignId, placeId, scope, sectionScope(user));
   if (!row) return json({ error: 'not_found' }, 404, cors);
 
   const prev = row.lat != null && row.lon != null
@@ -799,7 +800,7 @@ async function restoreLocation(request, sql, user, placeId, cors) {
   const row =
     user.role === 'servant'
       ? await repo.placeForServant(sql, null, placeId, user.id)
-      : await repo.placeForAdmin(sql, null, placeId, scope);
+      : await repo.placeForAdmin(sql, null, placeId, scope, sectionScope(user));
   if (!row) return json({ error: 'not_found' }, 404, cors);
 
   // history_id: إرجاع لسجل معيّن. من غيره: آخر موقع قبل التغيير الأخير (زي الأول).
@@ -893,7 +894,7 @@ async function recordVisit(request, sql, user, today, cors) {
   const row =
     user.role === 'servant'
       ? await repo.placeForServant(sql, campaignId, placeId, user.id)
-      : await repo.placeForAdmin(sql, campaignId, placeId, scope);
+      : await repo.placeForAdmin(sql, campaignId, placeId, scope, sectionScope(user));
   if (!row) return json({ error: 'not_found' }, 404, cors);
   if (row.campaign_status !== 'open') return json({ error: 'campaign_closed' }, 409, cors);
   const endsOn = dateOnly(row.campaign_ends_on);
@@ -929,7 +930,14 @@ async function createCampaign(request, sql, user, cors) {
   if (String(endsOn) < String(startsOn)) return json({ error: 'bad_dates' }, 400, cors);
   if (!isUuid(branchId)) return json({ error: 'missing_branch' }, 400, cors);
 
-  const campaign = await repo.createCampaign(sql, { branchId, name, startsOn, endsOn, openedBy: user.id });
+  const campaign = await repo.createCampaign(sql, {
+    branchId,
+    name,
+    startsOn,
+    endsOn,
+    openedBy: user.id,
+    section: targetSection(user, new URL(request.url), null) ?? 'boys',
+  });
   if (!campaign) return json({ error: 'server_error' }, 500, cors);
   return json({ campaign: campaignView({ ...campaign, status: 'open' }, todayInCairo(new Date())) }, 201, cors);
 }
@@ -1061,7 +1069,11 @@ async function adminRoutes(request, sql, user, url, path, cors) {
 
   if (path === '/api/admin/servants' && request.method === 'GET') {
     const branchId = targetBranch(user, url, null) ?? scope;
-    return json({ servants: await repo.listBranchServants(sql, branchId) }, 200, cors);
+    return json(
+      { servants: await repo.listBranchServants(sql, branchId, targetSection(user, url, null)) },
+      200,
+      cors,
+    );
   }
 
   if (path === '/api/admin/servants' && request.method === 'POST') {
@@ -1155,6 +1167,50 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     return json({ place }, 201, cors);
   }
 
+  m = path.match(/^\/api\/admin\/places\/([^/]+)\/delete-preview$/);
+  if (m && request.method === 'GET') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const branchId = targetBranch(user, url, null) ?? scope;
+    const preview = await repo.placeDeletePreview(sql, {
+      placeId: m[1],
+      branchId,
+      section: targetSection(user, url, null),
+    });
+    if (!preview) return json({ error: 'not_found' }, 404, cors);
+    return json({ preview }, 200, cors);
+  }
+
+  m = path.match(/^\/api\/admin\/places\/([^/]+)\/name$/);
+  if (m && request.method === 'PATCH') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const body = await readJson(request);
+    const address = typeof body.address === 'string' ? body.address.trim().slice(0, 200) : '';
+    if (!address) return json({ error: 'missing_address' }, 400, cors);
+    const branchId = targetBranch(user, url, body) ?? scope;
+    const place = await repo.renamePlace(sql, {
+      placeId: m[1],
+      address,
+      userId: user.id,
+      branchId,
+      section: targetSection(user, url, body),
+    });
+    if (!place) return json({ error: 'not_found' }, 404, cors);
+    return json({ place }, 200, cors);
+  }
+
+  m = path.match(/^\/api\/admin\/places\/([^/]+)$/);
+  if (m && request.method === 'DELETE') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const branchId = targetBranch(user, url, null) ?? scope;
+    const deleted = await repo.deletePlace(sql, {
+      placeId: m[1],
+      branchId,
+      section: targetSection(user, url, null),
+    });
+    if (!deleted || !deleted.deleted) return json({ error: 'not_found' }, 404, cors);
+    return json({ deleted }, 200, cors);
+  }
+
   m = path.match(/^\/api\/admin\/places\/([^/]+)\/servants\/([^/]+)\/remove$/);
   if (m && request.method === 'POST') {
     if (!isUuid(m[1]) || !isUuid(m[2])) return json({ error: 'not_found' }, 404, cors);
@@ -1198,6 +1254,7 @@ async function adminRoutes(request, sql, user, url, path, cors) {
       branchId,
       campaignId: isUuid(campaignId) ? campaignId : null,
       limit,
+      section: targetSection(user, url, null),
     });
     return json({ visits }, 200, cors);
   }
@@ -1241,7 +1298,11 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     const branchId = targetBranch(user, url, null) ?? scope;
     const day = url.searchParams.get('day') || todayInCairo(new Date());
     if (!DATE_RE.test(day)) return json({ error: 'bad_dates' }, 400, cors);
-    return json({ day, rows: await repo.attendanceForDay(sql, { branchId, day }) }, 200, cors);
+    return json(
+      { day, rows: await repo.attendanceForDay(sql, { branchId, day, section: targetSection(user, url, null) }) },
+      200,
+      cors,
+    );
   }
 
   // حفظ يوم كامل مرة واحدة: كل التعديلات اللي في الصفحة في طلب واحد

@@ -68,10 +68,9 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.owner ? 'تقرير الخدمة' : (widget.embedded ? '' : 'تقرير الفرع')),
-        automaticallyImplyLeading: !widget.embedded,
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: Text(widget.owner ? 'تقرير الخدمة' : 'تقرير الفرع')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

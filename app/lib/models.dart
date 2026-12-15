@@ -13,6 +13,7 @@ class User {
     this.fatherOfConfession,
     this.college,
     this.studyYear,
+    this.section,
     this.mustChangePassword = false,
   });
 
@@ -27,9 +28,14 @@ class User {
   final String? fatherOfConfession;
   final String? college;
   final String? studyYear;
+
+  /// القسم اللي الحساب مقفول عليه: أولاد / بنات (المالك وأمين الخدمة = null)
+  final String? section;
   final bool mustChangePassword;
 
   bool get isAdmin => role == 'service_admin' || role == 'branch_admin';
+
+  String get sectionLabel => section == 'girls' ? 'قسم البنات' : (section == 'boys' ? 'قسم الأولاد' : '');
 
   String get roleLabel {
     switch (role) {
@@ -58,6 +64,7 @@ class User {
         fatherOfConfession: j['father_of_confession'] as String?,
         college: j['college'] as String?,
         studyYear: j['study_year'] as String?,
+        section: j['section'] as String?,
         mustChangePassword: j['must_change_password'] == true,
       );
 }
