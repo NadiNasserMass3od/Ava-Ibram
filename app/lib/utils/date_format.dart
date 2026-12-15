@@ -12,6 +12,10 @@ String formatDate(String iso) {
   return ltr('${parts[0]}/${parts[1]}/${parts[2]}');
 }
 
+/// مدى تاريخين: من 2026/12/15 إلى 2027/01/14
+/// «إلى» كلمة كاملة — «لـ» كانت بتتقطع حرف لام لوحدها جنب الأرقام المعزولة
+String formatRange(String from, String to) => 'من ${formatDate(from)} إلى ${formatDate(to)}';
+
 /// تاريخ ووقت: 2026/12/15 - 19:30
 String formatDateTime(String? iso) {
   if (iso == null || iso.isEmpty) return '';

@@ -208,7 +208,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
     try {
       await widget.session.api.post('/api/campaigns/${c.id}/extend', {'ends_on': _iso(picked)});
       if (!mounted) return;
-      showInfo(context, 'اتمدّت الافتقاد لـ${formatDate(_iso(picked))}');
+      showInfo(context, 'اتمدّت الافتقاد إلى ${formatDate(_iso(picked))}');
       _load();
     } catch (e) {
       if (mounted) showError(context, e);
@@ -302,7 +302,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'من ${formatDate(c.startsOn)} لـ ${formatDate(c.endsOn)}',
+                                      formatRange(c.startsOn, c.endsOn),
                                       style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                                     ),
                                     const SizedBox(height: 12),

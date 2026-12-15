@@ -227,7 +227,7 @@ class _CampaignCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.xs),
             Text(
-              'من ${formatDate(c.startsOn)} لـ ${formatDate(c.endsOn)}',
+              formatRange(c.startsOn, c.endsOn),
               style: TextStyle(color: context.mutedText, fontSize: AppFontSize.body),
             ),
             const SizedBox(height: 16),

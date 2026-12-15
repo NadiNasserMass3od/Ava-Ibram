@@ -269,13 +269,25 @@ class _FeastsScreenState extends State<FeastsScreen> {
               ),
             )
           else
-            for (final m in (byMonth.keys.toList()..sort()))
-              ExpansionTile(
-                title: Text(_months[m - 1], style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('${byMonth[m]!.length} أعياد', style: const TextStyle(fontSize: AppFontSize.caption)),
-                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                children: [for (final row in byMonth[m]!) _personRow(row)],
+            // كل شهر بعنوانه وتحته أعياده ظاهرة على طول — من غير طي
+            for (final m in (byMonth.keys.toList()..sort())) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_month_outlined, size: AppIconSize.inline, color: context.brandColor),
+                    const SizedBox(width: 6),
+                    Text(_months[m - 1], style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(width: 6),
+                    Text(
+                      '(${byMonth[m]!.length})',
+                      style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+                    ),
+                  ],
+                ),
               ),
+              for (final row in byMonth[m]!) _personRow(row),
+            ],
         ],
       ),
     );
