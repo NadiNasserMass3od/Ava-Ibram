@@ -499,7 +499,7 @@ export async function setServantActive(sql, id, active, branchId) {
   return rows[0] ?? null;
 }
 
-export async function listCampaignsAll(sql, branchId) {
+export async function listCampaignsAll(sql, branchId, section = null) {
   return await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status, b.name as branch_name,
            (select count(distinct a.place_id) from assignments a where a.campaign_id = c.id)::int as places_total,
@@ -508,6 +508,7 @@ export async function listCampaignsAll(sql, branchId) {
     from campaigns c
     join branches b on b.id = c.branch_id
     where (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
     order by c.starts_on desc, c.name
   `;
 }

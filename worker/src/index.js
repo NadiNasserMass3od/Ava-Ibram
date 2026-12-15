@@ -1133,7 +1133,11 @@ async function adminRoutes(request, sql, user, url, path, cors) {
 
   if (path === '/api/admin/campaigns' && request.method === 'GET') {
     const branchId = targetBranch(user, url, null) ?? scope;
-    return json({ campaigns: await repo.listCampaignsAll(sql, branchId) }, 200, cors);
+    return json(
+      { campaigns: await repo.listCampaignsAll(sql, branchId, targetSection(user, url, null)) },
+      200,
+      cors,
+    );
   }
 
   if (path === '/api/admin/places' && request.method === 'GET') {

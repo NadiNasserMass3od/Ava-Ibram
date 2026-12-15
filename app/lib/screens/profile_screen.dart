@@ -398,9 +398,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 12),
           _ThemeCard(),
-          if (widget.session.user?.isAdmin == true || widget.session.user?.role == 'owner') ...[
+          // تذكير أعياد الميلاد: للأمين/الخادم بس — المالك ملوش صلاحية يشوف أعياد حد
+          if (const ['branch_admin', 'servant'].contains(widget.session.user?.role)) ...[
             const SizedBox(height: 12),
-            _FeastReminderCard(),
+            const _FeastReminderCard(),
           ],
           const SizedBox(height: 12),
           const _ContactCard(),
