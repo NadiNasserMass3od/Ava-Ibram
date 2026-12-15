@@ -56,8 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 24),
-                  const Icon(Icons.church_outlined, size: 64, color: kBrand),
+                  const Icon(Icons.church_outlined, size: 72, color: kBrand),
                   const SizedBox(height: 16),
                   Text(
                     'خدمة أنبا إبرام',
@@ -66,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'دخول الخدام',
+                    'دخول الخدام والأمناء',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.mutedText),
                   ),
@@ -76,9 +75,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.username],
                     decoration: const InputDecoration(
-                      labelText: 'اليوزر',
+                      labelText: 'اسم الدخول',
                       prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -90,7 +88,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: InputDecoration(
                       labelText: 'كلمة السر',
                       prefixIcon: const Icon(Icons.lock_outline),
-                      border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         onPressed: () => setState(() => _show = !_show),
                         icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
