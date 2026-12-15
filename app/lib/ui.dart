@@ -313,8 +313,8 @@ extension AppThemeColors on BuildContext {
 }
 
 
-/// شعار الخدمة. الصورة هي الشعار المعتمد، وتحتها علامة مرسومة
-/// بتفضل باينة لو الصورة مش بترسم في المتصفح.
+/// شعار الخدمة: الصورة المعتمدة جوّه التطبيق.
+/// لو الصورة لسه بتحمّل أو مش بترسم، بتظهر علامة مرسومة بدالها (مش هتفضل ظاهرة لو الصورة اشتغلت).
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 84, this.onDark = true});
 

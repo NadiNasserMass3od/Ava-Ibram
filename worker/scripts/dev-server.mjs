@@ -12,6 +12,18 @@ const db = new PGlite();
 await db.exec(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../db/seed.sql', import.meta.url), 'utf8'));
 
+// حساب مالك تجريبي محلي، عشان شاشات المالك تتجرّب وتتصوّر (بيانات وهمية بس)
+const ownerSalt = 'b3duZXItZGVtby1zYWx0MQ';
+const ownerKey = await crypto.subtle.importKey('raw', new TextEncoder().encode('Owner@2026'), 'PBKDF2', false, ['deriveBits']);
+const ownerBits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: Buffer.from(ownerSalt, 'base64url'), iterations: 100000, hash: 'SHA-256' }, ownerKey, 256);
+const ownerHash = Buffer.from(ownerBits).toString('base64url');
+await db.query(
+  `insert into servants (id, branch_id, name, role, username, password_hash, password_salt, password_iterations, must_change_password, phone)
+   values ($1, null, $2, 'owner', $3, $4, $5, 100000, false, $6)
+   on conflict (id) do nothing`,
+  ['22222222-2222-4222-8222-000000000009', 'نادي ناصر مسعود (مالك تجريبي)', 'nadi', ownerHash, ownerSalt, '01000000009'],
+);
+
 const sql = async (strings, ...values) => {
   const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ''), '');
   const res = await db.query(text, values);

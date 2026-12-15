@@ -175,12 +175,16 @@ class _BranchCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: context.brandColor.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(8),
+                color: (branch.adminsCount == 0 ? context.warnColor : context.brandColor).withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(AppRadius.field),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.people_outline, size: 18, color: context.brandColor),
+                  Icon(
+                    Icons.people_outline,
+                    size: AppIconSize.inline,
+                    color: branch.adminsCount == 0 ? context.warnColor : context.brandColor,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -225,7 +229,10 @@ class _MiniStat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text('$value', style: const TextStyle(fontSize: AppFontSize.title, fontWeight: FontWeight.bold)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('$value', maxLines: 1, style: AppText.numberSmall.copyWith(color: context.goldInkColor)),
+          ),
           Text(label, style: TextStyle(fontSize: AppFontSize.micro, color: context.mutedText)),
         ],
       ),

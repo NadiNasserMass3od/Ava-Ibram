@@ -72,6 +72,40 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
+  /// صف شرايط بعرض متساوي — ٤ فوق و٣ تحت، عشان مفيش سطر فيه قسم لوحده
+  Widget _chipRow(int from, int to) {
+    return Row(
+      children: [
+        for (var i = from; i < to; i++) ...[
+          if (i > from) const SizedBox(width: AppSpace.s),
+          Expanded(
+            child: ChoiceChip(
+              label: SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_sections[i], maxLines: 1),
+                ),
+              ),
+              selected: _index == i,
+              onSelected: (_) => setState(() => _index = i),
+              showCheckmark: false,
+              labelStyle: TextStyle(
+                fontSize: AppFontSize.caption,
+                fontWeight: _index == i ? FontWeight.bold : FontWeight.normal,
+                color: _index == i ? context.scheme.onPrimary : context.scheme.onSurface,
+              ),
+              selectedColor: context.scheme.primary,
+              backgroundColor: context.scheme.surface,
+              side: BorderSide(color: context.hairline),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s, vertical: AppSpace.xs),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user!;
@@ -107,27 +141,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Column(
               children: [
-                for (var i = 0; i < _sections.length; i++)
-                  ChoiceChip(
-                    label: Text(_sections[i]),
-                    selected: _index == i,
-                    onSelected: (_) => setState(() => _index = i),
-                    showCheckmark: false,
-                    labelStyle: TextStyle(
-                      fontSize: AppFontSize.body,
-                      fontWeight: _index == i ? FontWeight.bold : FontWeight.normal,
-                      color: _index == i ? context.scheme.onPrimary : context.scheme.onSurface,
-                    ),
-                    selectedColor: context.scheme.primary,
-                    backgroundColor: context.scheme.surface,
-                    side: BorderSide(color: context.hairline),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  ),
+                _chipRow(0, 4),
+                const SizedBox(height: AppSpace.s),
+                _chipRow(4, _sections.length),
               ],
             ),
           ),
