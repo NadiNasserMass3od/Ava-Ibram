@@ -20,7 +20,7 @@ class ApiException implements Exception {
       case 'campaign_closed':
         return 'الافتقاد اتقفلت، ماينفعش تتسجل زيارة';
       case 'campaign_ended':
-        return 'الافتقاد خلص تاريخها، كلّم أمين الخدمة يمددها';
+        return 'الافتقاد خلص تاريخه، كلّم أمين الفرع يمدده';
       case 'not_found':
         return 'مفيش بيانات للطلب ده';
       case 'unauthorized':

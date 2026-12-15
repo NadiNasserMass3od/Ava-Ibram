@@ -113,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'الحساب بيعمله أمين الخدمة. لو نسيت كلمة السر، كلّمه يعملك واحدة مؤقتة.',
+                    'الحساب بيعمله أمين الفرع. لو نسيت كلمة السر، كلّمه يعملك واحدة مؤقتة.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: context.faintText),
                   ),
