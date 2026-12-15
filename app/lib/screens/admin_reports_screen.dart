@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+
+import '../session.dart';
+import '../ui.dart';
+
+/// سجل الافتقاد: كل الزيارات اللي اتسجلت على الفرع، الأحدث الأول
+class AdminReportsScreen extends StatefulWidget {
+  const AdminReportsScreen({super.key, required this.session});
+  final Session session;
+
+  @override
+  State<AdminReportsScreen> createState() => _AdminReportsScreenState();
+}
+
+class _AdminReportsScreenState extends State<AdminReportsScreen> {
+  List<Map<String, dynamic>> _rows = const [];
+  bool _loading = true;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.session.api.get('/api/admin/visits?limit=200');
+      final list = (res['visits'] as List?) ?? const [];
+      if (!mounted) return;
+      setState(() {
+        _rows = list.map((e) => (e as Map).cast<String, dynamic>()).toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? ErrorView(error: _error!, onRetry: _load)
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: _rows.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(24),
+                          children: const [
+                            SizedBox(height: 60),
+                            Icon(Icons.history, size: 40, color: Colors.black38),
+                            SizedBox(height: 8),
+                            Text(
+                              'مفيش زيارات متسجلة لسه.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.black54),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: _rows.length,
+                          itemBuilder: (context, i) {
+                            final v = _rows[i];
+                            final present = ((v['present'] as List?) ?? const [])
+                                .map((e) => '$e')
+                                .where((e) => e.isNotEmpty)
+                                .toList();
+                            final apt = (v['apartment_no'] as String?) ?? '';
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            apt.isEmpty ? '${v['address'] ?? ''}' : '${v['address'] ?? ''} — شقة $apt',
+                                            style: const TextStyle(fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        Text(
+                                          formatDateTime(v['visited_at'] as String?),
+                                          style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'الخادم: ${v['servant_name'] ?? ''} · الحملة: ${v['campaign_name'] ?? ''}',
+                                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                    ),
+                                    if (present.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text('اللي كانوا موجودين: ${present.join('، ')}', style: const TextStyle(fontSize: 12)),
+                                    ],
+                                    if (((v['notes'] as String?) ?? '').isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text('ملاحظات: ${v['notes']}', style: const TextStyle(fontSize: 12)),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+    );
+  }
+}

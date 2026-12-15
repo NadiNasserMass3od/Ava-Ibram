@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../session.dart';
 import 'admin_assign_screen.dart';
+import 'admin_attendance_screen.dart';
 import 'admin_campaigns_screen.dart';
 import 'admin_places_screen.dart';
+import 'admin_reports_screen.dart';
 import 'admin_servants_screen.dart';
 import 'profile_screen.dart';
 
@@ -17,7 +19,7 @@ class AdminHomeScreen extends StatelessWidget {
     final user = session.user!;
     final branch = user.branchName.isEmpty ? 'الخدمة' : user.branchName;
     return DefaultTabController(
-      length: 4,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: Text('إدارة $branch'),
@@ -37,6 +39,8 @@ class AdminHomeScreen extends StatelessWidget {
               Tab(text: 'الحملات'),
               Tab(text: 'الإسناد'),
               Tab(text: 'الأماكن والنفر'),
+              Tab(text: 'سجل الافتقاد'),
+              Tab(text: 'الحضور'),
             ],
           ),
         ),
@@ -46,6 +50,8 @@ class AdminHomeScreen extends StatelessWidget {
             AdminCampaignsScreen(session: session),
             AdminAssignScreen(session: session),
             AdminPlacesScreen(session: session),
+            AdminReportsScreen(session: session),
+            AdminAttendanceScreen(session: session),
           ],
         ),
       ),
