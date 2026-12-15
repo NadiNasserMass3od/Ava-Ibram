@@ -859,6 +859,17 @@ export async function branchDeletePreview(sql, branchId) {
 // وبعدها الفرع نفسه، وكل اللي عليه بيمسح معاه (cascade).
 // حساب المالك مايتلمسش: الفرع بيفضل يتحذف وحسابه يبقى من غير فرع.
 export async function deleteBranch(sql, branchId) {
+  // الحسابات والفرع في معاملة واحدة لو الدريفر بيدعمها (Neon بيدعمها)،
+  // وإلا بننفذهم ورا بعض زي ما هما.
+  if (typeof sql.transaction === 'function') {
+    const results = await sql.transaction([
+      sql`delete from servants where branch_id = ${branchId}::uuid and role <> 'owner'`,
+      sql`delete from branches where id = ${branchId}::uuid returning id, name`,
+    ]);
+    const last = results && results[results.length - 1];
+    const rows = Array.isArray(last) ? last : (last && last.rows) || [];
+    return rows[0] ?? null;
+  }
   await sql`delete from servants where branch_id = ${branchId}::uuid and role <> 'owner'`;
   const rows = await sql`delete from branches where id = ${branchId}::uuid returning id, name`;
   return rows[0] ?? null;

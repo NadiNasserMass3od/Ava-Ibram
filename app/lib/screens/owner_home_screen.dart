@@ -59,6 +59,93 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     if (created == true) _load();
   }
 
+  /// حذف فرع نهائي: تحذير بالأرقام + كلمة سر المالك، والباك إند بيتحقق منها
+  Future<void> _deleteBranch(BranchSummary branch) async {
+    Map<String, dynamic>? preview;
+    try {
+      final res = await widget.session.api.get('/api/owner/branches/${branch.id}/delete-preview');
+      preview = (res['preview'] as Map?)?.cast<String, dynamic>();
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    final passCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final danger = Theme.of(ctx).colorScheme.error;
+          return AlertDialog(
+            icon: Icon(Icons.warning_amber_rounded, color: danger, size: 32),
+            title: const Text('حذف الفرع نهائي'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '«${branch.name}» هيتحذف نهائي ومش هيرجع. اللي هيتمسح معاه:',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final row in [
+                    ['أماكن', preview?['places']],
+                    ['مخدومين', preview?['people']],
+                    ['زيارات', preview?['visits']],
+                    ['سجلات حضور', preview?['attendance']],
+                    ['افتقادات', preview?['campaigns']],
+                    ['حسابات خدام وأمناء', preview?['accounts']],
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('${row[0]}', style: const TextStyle(fontSize: AppFontSize.caption))),
+                          Text('${row[1] ?? 0}', style: TextStyle(fontWeight: FontWeight.bold, color: danger)),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'حسابك كمالك مش هيتمسح. اكتب كلمة السر بتاعتك عشان تأكد.',
+                    style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'كلمة السر'),
+                    onChanged: (_) => setLocal(() {}),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('إلغاء')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: danger),
+                onPressed: passCtrl.text.isEmpty ? null : () => Navigator.of(ctx).pop(true),
+                child: const Text('احذف نهائي'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final password = passCtrl.text;
+    passCtrl.dispose();
+    if (ok != true || !mounted) return;
+    try {
+      await widget.session.api.delete('/api/owner/branches/${branch.id}', {'password': password});
+      if (!mounted) return;
+      showInfo(context, 'الفرع اتحذف نهائي');
+      _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   Future<void> _openAdmins(BranchSummary branch) async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => BranchAdminsScreen(session: widget.session, branch: branch)),
@@ -132,7 +219,11 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                           ),
                         )
                       else
-                        ..._branches.map((b) => _BranchCard(branch: b, onAdmins: () => _openAdmins(b))),
+                        ..._branches.map((b) => _BranchCard(
+                              branch: b,
+                              onAdmins: () => _openAdmins(b),
+                              onDelete: () => _deleteBranch(b),
+                            )),
                     ],
                   ),
       ),
@@ -141,9 +232,10 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 }
 
 class _BranchCard extends StatelessWidget {
-  const _BranchCard({required this.branch, required this.onAdmins});
+  const _BranchCard({required this.branch, required this.onAdmins, required this.onDelete});
   final BranchSummary branch;
   final VoidCallback onAdmins;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +303,13 @@ class _BranchCard extends StatelessWidget {
               onPressed: onAdmins,
               icon: const Icon(Icons.manage_accounts_outlined, size: 18),
               label: const Text('إدارة المسؤولين'),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: onDelete,
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              icon: const Icon(Icons.delete_forever_outlined, size: 18),
+              label: const Text('حذف الفرع'),
             ),
           ],
         ),

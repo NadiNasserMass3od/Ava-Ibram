@@ -18,10 +18,15 @@ export function makeSql(env) {
   const raw = neon(url);
 
   // بنرجّع دايماً مصفوفة صفوف، سواء الدريفر رجّع مصفوفة أو كائن فيه rows
-  return async (strings, ...values) => {
+  const run = async (strings, ...values) => {
     const result = await raw(strings, ...values);
     if (Array.isArray(result)) return result;
     if (result && Array.isArray(result.rows)) return result.rows;
     return [];
   };
+
+  // معاملة واحدة: كل الاستعلامات بتتنفذ مع بعض، لو واحد فشل مفيش حاجة بتتحفظ
+  run.transaction = async (queries) => await raw.transaction(queries);
+
+  return run;
 }
