@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { handle } from '../src/index.js';
+import { hashPassword, randomSalt } from '../src/auth.js';
 
 const schema = readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8');
 const seed = readFileSync(new URL('../../db/seed.sql', import.meta.url), 'utf8');
@@ -968,4 +969,150 @@ test('بياناتي: الكلية والسنة الدراسية للخادم �
   const me = await call('/api/me', { token: mina.token });
   assert.equal(me.status, 200);
   assert.equal(me.body.user.college, 'حاسبات ومعلومات');
+});
+
+test('الأقسام: أمين البنات بيشوف أماكن البنات بس، وأماكنه الجديدة بتتسجل بنات', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  // مكانين على الفرع، واحد أولاد وواحد بنات (أمين الخدمة بيختار القسم)
+  const girls = await call('/api/admin/places', {
+    method: 'POST',
+    token: admin.token,
+    body: { branch_id: BRANCH, address: 'شقة بنات — اختبار', section: 'girls' },
+  });
+  assert.equal(girls.status, 201);
+  assert.equal(girls.body.place.section, 'girls');
+  const boys = await call('/api/admin/places', {
+    method: 'POST',
+    token: admin.token,
+    body: { branch_id: BRANCH, address: 'شقة أولاد — اختبار', section: 'boys' },
+  });
+  assert.equal(boys.status, 201);
+
+  // نخلي الأمين على قسم البنات
+  await sql`update servants set role = 'branch_admin', section = 'girls' where username = 'admin'`;
+
+  const list = await call('/api/admin/places', { token: admin.token });
+  assert.equal(list.status, 200);
+  const addresses = list.body.places.map((p) => p.address);
+  assert.ok(addresses.includes('شقة بنات — اختبار'));
+  assert.ok(!addresses.includes('شقة أولاد — اختبار'));
+  assert.ok(list.body.places.every((p) => p.section === 'girls'));
+
+  // مكان جديد من غير قسم بياخد قسم الأمين
+  const auto = await call('/api/admin/places', {
+    method: 'POST',
+    token: admin.token,
+    body: { branch_id: BRANCH, address: 'شقة من غير قسم' },
+  });
+  assert.equal(auto.status, 201);
+  assert.equal(auto.body.place.section, 'girls');
+});
+
+test('الأقسام: تقرير الفرع فيه تفصيل لكل قسم، والمالك بيقدر يفلتر', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  const girls = await call('/api/admin/places', {
+    method: 'POST',
+    token: admin.token,
+    body: { branch_id: BRANCH, address: 'شقة بنات — تقرير', section: 'girls' },
+  });
+  assert.equal(girls.status, 201);
+
+  const report = await call('/api/admin/report', { token: admin.token });
+  assert.equal(report.status, 200);
+  const branch = report.body.branches.find((b) => b.branch_id === BRANCH);
+  assert.ok(branch, 'الفرع موجود في التقرير');
+  assert.ok(Array.isArray(branch.sections_detail));
+  const sections = branch.sections_detail.map((x) => x.section);
+  assert.ok(sections.includes('boys'));
+  assert.ok(sections.includes('girls'));
+
+  // فلتر قسم واحد
+  const girlsOnly = await call(`/api/admin/places?branch_id=${BRANCH}&section=girls`, { token: admin.token });
+  assert.equal(girlsOnly.status, 200);
+  assert.ok(girlsOnly.body.places.every((p) => p.section === 'girls'));
+});
+
+test('حذف الفرع: مالك بس، وبكلمة السر، وبيعدّد اللي هيتمسح قبلها', async () => {
+  // حساب مالك للاختبار
+  const salt = randomSalt();
+  const hash = await hashPassword('Owner@2026', salt);
+  await sql`
+    insert into servants (name, role, username, password_hash, password_salt, password_iterations, must_change_password)
+    values ('نادي ناصر مسعود', 'owner', 'owner', ${hash}, ${salt}, 100000, false)
+  `;
+  const owner = await login('owner', 'Owner@2026');
+  const admin = await login('admin', 'Admin@2026');
+
+  // فرع جديد بحاجة عليه
+  const branch = await call('/api/owner/branches', {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'فرع للحذف' },
+  });
+  assert.equal(branch.status, 201);
+  const branchId = branch.body.branch.id;
+
+  const place = await call('/api/admin/places', {
+    method: 'POST',
+    token: owner.token,
+    body: { branch_id: branchId, address: 'شقة على الفرع المحذوف' },
+  });
+  assert.equal(place.status, 201);
+  const person = await call(`/api/places/${place.body.place.id}/people`, {
+    method: 'POST',
+    token: admin.token,
+    body: { name: 'مخدوم على الفرع' },
+  });
+  // الخادم مش مسؤول عن المكان ده، فالمفروض يترفض — بنحط المخدوم بـSQL مباشرة
+  assert.ok(person.status === 403 || person.status === 201);
+  await sql`insert into people (place_id, name) values (${place.body.place.id}::uuid, 'مخدوم للاختبار')`;
+
+  const created = await call('/api/admin/servants', {
+    method: 'POST',
+    token: owner.token,
+    body: { branch_id: branchId, name: 'خادم على الفرع', username: 'delbranch' },
+  });
+  assert.equal(created.status, 201);
+
+  const preview = await call(`/api/owner/branches/${branchId}/delete-preview`, { token: owner.token });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.preview.places, 1);
+  assert.ok(preview.body.preview.people >= 1);
+  assert.equal(preview.body.preview.accounts, 1);
+
+  // مش المالك ممنوع
+  const byAdmin = await call(`/api/owner/branches/${branchId}`, {
+    method: 'DELETE',
+    token: admin.token,
+    body: { password: 'Admin@2026' },
+  });
+  assert.equal(byAdmin.status, 403);
+
+  // كلمة سر غلط
+  const badPass = await call(`/api/owner/branches/${branchId}`, {
+    method: 'DELETE',
+    token: owner.token,
+    body: { password: 'غلط خالص' },
+  });
+  assert.equal(badPass.status, 401);
+  const stillThere = await call('/api/owner/branches', { token: owner.token });
+  assert.ok(stillThere.body.branches.some((b) => b.id === branchId));
+
+  // الحذف الصح
+  const deleted = await call(`/api/owner/branches/${branchId}`, {
+    method: 'DELETE',
+    token: owner.token,
+    body: { password: 'Owner@2026' },
+  });
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.body.deleted, true);
+
+  const after = await call('/api/owner/branches', { token: owner.token });
+  assert.ok(!after.body.branches.some((b) => b.id === branchId));
+
+  // حساب الخادم اللي على الفرع اتمسح، وحساب المالك لسه شغال
+  const accounts = await sql`select username from servants where username = 'delbranch'`;
+  assert.equal(accounts.length, 0);
+  const me = await call('/api/me', { token: owner.token });
+  assert.equal(me.status, 200);
 });

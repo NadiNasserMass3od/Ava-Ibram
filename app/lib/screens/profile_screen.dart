@@ -484,15 +484,9 @@ class _ThemeCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('الوضع الغامق'),
-                subtitle: Text(
-                  controller.isSystem ? 'دلوقتي ماشي على إعداد التليفون' : 'الاختيار ده بيطغى على إعداد التليفون',
-                  style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
-                ),
-                value: controller.isDarkSelected,
-                onChanged: (v) => controller.toggleDark(v),
+              Text(
+                controller.isSystem ? 'دلوقتي ماشي على إعداد التليفون' : 'الاختيار ده بيطغى على إعداد التليفون',
+                style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
               ),
               const SizedBox(height: 4),
               Row(

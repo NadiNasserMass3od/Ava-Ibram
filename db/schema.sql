@@ -18,7 +18,7 @@ create table if not exists branches (
 --       priest = كاهن أمين مساعد (قراءة بس)
 create table if not exists servants (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid references branches(id), -- المالك مالوش فرع
+  branch_id uuid references branches(id) on delete set null, -- المالك مالوش فرع
   name text not null,
   birth_date date,
   college text,
@@ -26,6 +26,7 @@ create table if not exists servants (
   country text,
   father_of_confession text,
   study_year text,
+  section text check (section is null or section in ('boys', 'girls')),
   graduated boolean not null default false,
   phone text,
   role text not null default 'servant'
@@ -46,7 +47,7 @@ create index if not exists servants_branch_idx on servants (branch_id);
 -- ٣. المكان (الشقة)
 create table if not exists places (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid references branches(id), -- المالك مالوش فرع
+  branch_id uuid references branches(id) on delete cascade, -- حذف الفرع بيمسح أماكنه
   address text not null,
   floor text,
   apartment_no text,
@@ -55,6 +56,7 @@ create table if not exists places (
   accuracy_m double precision,
   notes text,
   building_no text,
+  section text check (section is null or section in ('boys', 'girls')),
   details_updated_by uuid references servants(id),
   details_updated_at timestamptz,
   is_active boolean not null default true,
@@ -108,11 +110,12 @@ create index if not exists people_place_idx on people (place_id);
 -- ٥. حملة الافتقاد
 create table if not exists campaigns (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid references branches(id), -- المالك مالوش فرع
+  branch_id uuid references branches(id) on delete cascade,
   name text not null,
   starts_on date not null,
   ends_on date not null,
   status text not null default 'open' check (status in ('open', 'closed')),
+  section text check (section is null or section in ('boys', 'girls')),
   opened_by uuid references servants(id),
   closed_by uuid references servants(id),
   closed_at timestamptz,
@@ -125,8 +128,8 @@ create index if not exists campaigns_branch_status_idx on campaigns (branch_id, 
 create table if not exists assignments (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references campaigns(id) on delete cascade,
-  place_id uuid not null references places(id),
-  servant_id uuid not null references servants(id),
+  place_id uuid not null references places(id) on delete cascade,
+  servant_id uuid not null references servants(id) on delete cascade,
   is_primary boolean not null default true,
   assigned_by uuid references servants(id),
   created_at timestamptz not null default now()
@@ -142,8 +145,8 @@ create table if not exists visits (
   id uuid primary key default gen_random_uuid(),
   assignment_id uuid references assignments(id) on delete cascade, -- الإسناد السنوي بقى على المكان، فده اختياري
   campaign_id uuid not null references campaigns(id) on delete cascade,
-  place_id uuid not null references places(id),
-  servant_id uuid not null references servants(id),
+  place_id uuid not null references places(id) on delete cascade,
+  servant_id uuid not null references servants(id) on delete cascade,
   visited_at timestamptz not null default now(),
   notes text,
   client_id text not null,
@@ -163,10 +166,11 @@ create table if not exists visit_people (
 -- يوم حضور: الأمين بيفتح يوم جديد، وبيتسجل فيه حالة كل خادم
 create table if not exists attendance_days (
   branch_id uuid not null references branches(id) on delete cascade,
+  section text not null default 'boys' check (section in ('boys', 'girls')),
   day date not null,
   created_by uuid references servants(id),
   created_at timestamptz not null default now(),
-  primary key (branch_id, day)
+  primary key (branch_id, section, day)
 );
 
 create table if not exists attendance (
