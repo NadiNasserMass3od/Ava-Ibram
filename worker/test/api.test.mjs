@@ -337,11 +337,20 @@ test('٨. فرع تاني معزول، والـCORS مقفول على الدوم
 
   const servants = await api.call('/api/servants', { token: ba.token });
   assert.equal(servants.status, 200);
+  // القايمة دي للإسناد، فبترجّع الخدام بس (أمين الفرع مش مسؤول مكان)
   assert.deepEqual(
     servants.body.servants.map((s) => s.username).sort(),
-    ['branchadmin', 'mina', 'peter'],
-    'أمين الفرع مايشوفش خدام بره فرعه',
+    ['mina', 'peter'],
+    'أمين الفرع مايشوفش خدام بره فرعه، وأمين الفرع نفسه مش في قايمة المسؤولين',
   );
+
+  // والباك إند بيرفض إسناد أمين الفرع لمكان
+  const assignBa = await api.call('/api/assignments', {
+    method: 'POST',
+    token: ba.token,
+    body: { place_id: '33333333-3333-4333-8333-000000000001', servant_id: '77777777-7777-4777-8777-777777777777' },
+  });
+  assert.equal(assignBa.status, 400, 'أمين الفرع مايتسندش لمكان');
 
   // CORS
   const preflight = await api.call('/api/home', { method: 'OPTIONS', origin: 'https://app.test' });
