@@ -140,9 +140,9 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
           ? const NoMatches()
           : ListView.builder(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        itemCount: visible.length + 1,
+        itemCount: visible.length,
         itemBuilder: (context, i) {
-          final p = visible[i - 1];
+          final p = visible[i];
           final names = p.servants.map((s) => s.name).toList();
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
