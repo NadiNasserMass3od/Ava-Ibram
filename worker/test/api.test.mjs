@@ -543,10 +543,26 @@ test('١٢. الأمين: أماكن ونفر وحضور وسجل زيارات،
   assert.equal(place.status, 201);
   const placeId = place.body.place.id;
 
-  const person = await call(`/api/admin/places/${placeId}/people`, {
+  // إضافة المخدومين من حق الخادم المسؤول عن المكان، مش الأمين
+  const adminCannotAdd = await call(`/api/admin/places/${placeId}/people`, {
     method: 'POST',
     token: admin.token,
-    body: { name: 'نفر جديد', phone: '01000000099' },
+    body: { name: 'مخدوم جديد' },
+  });
+  assert.equal(adminCannotAdd.status, 403);
+
+  const mina = await login('mina', 'Mina@2026');
+  const assignedToMina = await call(`/api/admin/places/${placeId}/servants`, {
+    method: 'POST',
+    token: admin.token,
+    body: { servant_id: MINA },
+  });
+  assert.equal(assignedToMina.status, 201);
+
+  const person = await call(`/api/places/${placeId}/people`, {
+    method: 'POST',
+    token: mina.token,
+    body: { name: 'مخدوم جديد', phone: '01000000099' },
   });
   assert.equal(person.status, 201);
 
@@ -751,4 +767,57 @@ test('١٥. تقرير الفرع: أماكن وأفراد وخدام ومسؤو
   assert.equal(ownerReport.body.totals.places, 5);
   assert.equal(ownerReport.body.totals.people, 20);
   assert.equal(ownerReport.body.totals.servants, 2);
+});
+
+test('١٦. موقع المكان: تأكيد قبل الاستبدال، سجل التغييرات، والرجوع للقديم', async () => {
+  const mina = await login('mina', 'Mina@2026');
+  const placeId = PLACE(1);
+
+  // المكان في البيانات التجريبية عنده موقع محفوظ، فالحفظ من غير تأكيد بيترفض
+  const blocked = await call(`/api/places/${placeId}/location`, {
+    method: 'POST',
+    token: mina.token,
+    body: { lat: 30.04, lon: 31.21, accuracy_m: 30 },
+  });
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.error, 'location_exists');
+  assert.equal(blocked.body.next.lat, 30.04);
+  const oldLat = blocked.body.current.lat;
+
+  const confirmed = await call(`/api/places/${placeId}/location`, {
+    method: 'POST',
+    token: mina.token,
+    body: { lat: 30.04, lon: 31.21, accuracy_m: 30, confirm: true },
+  });
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.previous.lat, oldLat);
+
+  const history = await call(`/api/places/${placeId}/location/history`, { token: mina.token });
+  assert.equal(history.status, 200);
+  assert.equal(history.body.history.length, 1);
+  assert.equal(history.body.history[0].changed_by_name, 'مينا جرجس (تجريبي)');
+  assert.ok(history.body.history[0].changed_at);
+
+  const restored = await call(`/api/places/${placeId}/location/restore`, { method: 'POST', token: mina.token });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.lat, oldLat);
+  const detail = await call(`/api/places/${placeId}`, { token: mina.token });
+  assert.equal(detail.body.place.lat, oldLat);
+
+  const details = await call(`/api/places/${placeId}/details`, {
+    method: 'POST',
+    token: mina.token,
+    body: { building_no: '١٢', floor: '٣', notes: 'جنب الصيدلية' },
+  });
+  assert.equal(details.status, 200);
+  assert.equal(details.body.place.building_no, '١٢');
+  assert.equal(details.body.place.notes, 'جنب الصيدلية');
+
+  const peter = await login('peter', 'Peter@2026');
+  const notHis = await call(`/api/places/${placeId}/details`, {
+    method: 'POST',
+    token: peter.token,
+    body: { notes: 'محاولة' },
+  });
+  assert.equal(notHis.status, 404);
 });

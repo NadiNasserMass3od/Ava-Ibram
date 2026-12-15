@@ -52,11 +52,30 @@ create table if not exists places (
   lon double precision,
   accuracy_m double precision,
   notes text,
+  building_no text,
+  details_updated_by uuid references servants(id),
+  details_updated_at timestamptz,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 create index if not exists places_branch_idx on places (branch_id);
+
+-- سجل تغييرات موقع المكان: مين غيّره وامتى، وإمكانية الرجوع للقديم
+create table if not exists place_location_changes (
+  id uuid primary key default gen_random_uuid(),
+  place_id uuid not null references places(id) on delete cascade,
+  lat double precision not null,
+  lon double precision not null,
+  accuracy_m double precision,
+  prev_lat double precision,
+  prev_lon double precision,
+  prev_accuracy_m double precision,
+  changed_by uuid references servants(id),
+  changed_at timestamptz not null default now(),
+  restored boolean not null default false
+);
+create index if not exists place_location_changes_idx on place_location_changes (place_id, changed_at desc);
 
 -- المسؤول الدائم عن المكان (بيتعبى منه الإسناد في الحملة)
 create table if not exists place_servants (
@@ -66,7 +85,7 @@ create table if not exists place_servants (
   primary key (place_id, servant_id)
 );
 
--- ٤. النفر اللي في المكان
+-- ٤. المخدومين اللي في المكان
 create table if not exists people (
   id uuid primary key default gen_random_uuid(),
   place_id uuid not null references places(id) on delete cascade,

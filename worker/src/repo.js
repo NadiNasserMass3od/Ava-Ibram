@@ -642,3 +642,54 @@ export async function branchReport(sql, branchId) {
     order by b.name
   `;
 }
+
+// ---------- تفاصيل المكان وموقع المكان ----------
+
+export async function updatePlaceDetails(sql, { placeId, buildingNo, floor, apartmentNo, notes, userId, branchId }) {
+  const rows = await sql`
+    update places
+       set building_no = coalesce(${buildingNo}, building_no),
+           floor = coalesce(${floor}, floor),
+           apartment_no = coalesce(${apartmentNo}, apartment_no),
+           notes = coalesce(${notes}, notes),
+           details_updated_by = ${userId}::uuid,
+           details_updated_at = now(),
+           updated_at = now()
+     where id = ${placeId}::uuid
+       and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
+    returning id, address, building_no, floor, apartment_no, notes, details_updated_at
+  `;
+  return rows[0] ?? null;
+}
+
+export async function addLocationChange(sql, { placeId, lat, lon, accuracy, userId, prevLat, prevLon, prevAccuracy, restored = false }) {
+  const rows = await sql`
+    insert into place_location_changes (place_id, lat, lon, accuracy_m, prev_lat, prev_lon, prev_accuracy_m, changed_by, restored)
+    values (${placeId}::uuid, ${lat}, ${lon}, ${accuracy}, ${prevLat}, ${prevLon}, ${prevAccuracy}, ${userId}::uuid, ${restored})
+    returning id, changed_at
+  `;
+  return rows[0] ?? null;
+}
+
+export async function locationHistory(sql, placeId, limit = 10) {
+  return await sql`
+    select c.id, c.lat, c.lon, c.accuracy_m, c.prev_lat, c.prev_lon, c.prev_accuracy_m,
+           c.changed_at, c.restored, s.name as changed_by_name
+    from place_location_changes c
+    left join servants s on s.id = c.changed_by
+    where c.place_id = ${placeId}::uuid
+    order by c.changed_at desc
+    limit ${Math.min(Number(limit) || 10, 50)}
+  `;
+}
+
+export async function lastLocationChange(sql, placeId) {
+  const rows = await sql`
+    select lat, lon, accuracy_m, prev_lat, prev_lon, prev_accuracy_m, changed_at
+    from place_location_changes
+    where place_id = ${placeId}::uuid
+    order by changed_at desc
+    limit 1
+  `;
+  return rows[0] ?? null;
+}

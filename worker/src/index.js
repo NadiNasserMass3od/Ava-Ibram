@@ -109,6 +109,27 @@ export async function handle(request, env, sql, now = new Date()) {
       return await campaignPlaces(sql, user, m[1], todayInCairo(now), cors);
     }
 
+    m = path.match(/^\/api\/places\/([^/]+)\/location\/restore$/);
+    if (m && request.method === 'POST') return await restoreLocation(request, sql, user, m[1], cors);
+
+    m = path.match(/^\/api\/places\/([^/]+)\/location\/history$/);
+    if (m && request.method === 'GET') {
+      if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+      const scope = branchScope(user);
+      const row =
+        user.role === 'servant'
+          ? await repo.placeForServant(sql, null, m[1], user.id)
+          : await repo.placeForAdmin(sql, null, m[1], scope);
+      if (!row) return json({ error: 'not_found' }, 404, cors);
+      return json({ history: await repo.locationHistory(sql, m[1]) }, 200, cors);
+    }
+
+    m = path.match(/^\/api\/places\/([^/]+)\/details$/);
+    if (m && request.method === 'POST') return await updateDetails(request, sql, user, m[1], cors);
+
+    m = path.match(/^\/api\/places\/([^/]+)\/people$/);
+    if (m && request.method === 'POST') return await addPersonToPlace(request, sql, user, m[1], cors);
+
     m = path.match(/^\/api\/places\/([^/]+)\/location$/);
     if (m && request.method === 'POST') {
       return await setLocation(request, sql, user, m[1], cors);
@@ -498,8 +519,99 @@ async function setLocation(request, sql, user, placeId, cors) {
       : await repo.placeForAdmin(sql, campaignId, placeId, scope);
   if (!row) return json({ error: 'not_found' }, 404, cors);
 
+  const prev = row.lat != null && row.lon != null
+    ? { lat: row.lat, lon: row.lon, accuracy_m: row.accuracy_m ?? null }
+    : null;
+
+  // لو فيه موقع محفوظ، مش بنستبدله غير بعد تأكيد صريح — عشان دوستين بالغلط مايمسحوش الصح
+  if (prev && body.confirm !== true) {
+    return json({ error: 'location_exists', current: prev, next: { lat, lon, accuracy_m: Number.isFinite(accuracy) ? accuracy : null } }, 409, cors);
+  }
+
+  await repo.addLocationChange(sql, {
+    placeId,
+    lat,
+    lon,
+    accuracy: Number.isFinite(accuracy) ? accuracy : null,
+    userId: user.id,
+    prevLat: prev ? prev.lat : null,
+    prevLon: prev ? prev.lon : null,
+    prevAccuracy: prev ? prev.accuracy_m : null,
+  });
   await repo.savePlaceLocation(sql, placeId, lat, lon, Number.isFinite(accuracy) ? accuracy : null);
-  return json({ ok: true, lat, lon }, 200, cors);
+  return json({ ok: true, lat, lon, previous: prev }, 200, cors);
+}
+
+async function restoreLocation(request, sql, user, placeId, cors) {
+  if (!RECORD_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+  const scope = branchScope(user);
+  const row =
+    user.role === 'servant'
+      ? await repo.placeForServant(sql, null, placeId, user.id)
+      : await repo.placeForAdmin(sql, null, placeId, scope);
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+
+  const last = await repo.lastLocationChange(sql, placeId);
+  if (!last || last.prev_lat == null || last.prev_lon == null) {
+    return json({ error: 'nothing_to_restore' }, 400, cors);
+  }
+  await repo.addLocationChange(sql, {
+    placeId,
+    lat: last.prev_lat,
+    lon: last.prev_lon,
+    accuracy: last.prev_accuracy_m,
+    userId: user.id,
+    prevLat: row.lat,
+    prevLon: row.lon,
+    prevAccuracy: row.accuracy_m,
+    restored: true,
+  });
+  await repo.savePlaceLocation(sql, placeId, last.prev_lat, last.prev_lon, last.prev_accuracy_m);
+  return json({ ok: true, lat: last.prev_lat, lon: last.prev_lon }, 200, cors);
+}
+
+async function updateDetails(request, sql, user, placeId, cors) {
+  if (!RECORD_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
+  const body = await readJson(request);
+  const scope = branchScope(user);
+  const row =
+    user.role === 'servant'
+      ? await repo.placeForServant(sql, null, placeId, user.id)
+      : await repo.placeForAdmin(sql, null, placeId, scope);
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+
+  const clean = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : null);
+  const updated = await repo.updatePlaceDetails(sql, {
+    placeId,
+    buildingNo: clean(body.building_no, 40),
+    floor: clean(body.floor, 40),
+    apartmentNo: clean(body.apartment_no, 40),
+    notes: clean(body.notes, 500),
+    userId: user.id,
+    branchId: scope,
+  });
+  if (!updated) return json({ error: 'server_error' }, 500, cors);
+  return json({ place: updated }, 200, cors);
+}
+
+async function addPersonToPlace(request, sql, user, placeId, cors) {
+  if (user.role !== 'servant') return json({ error: 'servant_only' }, 403, cors);
+  const row = await repo.placeForServant(sql, null, placeId, user.id);
+  if (!row) return json({ error: 'not_found' }, 404, cors);
+  const body = await readJson(request);
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+  if (!name) return json({ error: 'missing_name' }, 400, cors);
+  const person = await repo.addPerson(sql, {
+    placeId,
+    name,
+    phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+    college: typeof body.college === 'string' ? body.college.trim() : null,
+    studyYear: typeof body.study_year === 'string' ? body.study_year.trim() : null,
+    town: typeof body.town === 'string' ? body.town.trim() : null,
+    relation: typeof body.relation === 'string' ? body.relation.trim() : null,
+  });
+  if (!person) return json({ error: 'server_error' }, 500, cors);
+  return json({ person }, 201, cors);
 }
 
 async function recordVisit(request, sql, user, today, cors) {
@@ -805,20 +917,8 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
     const branch = await repo.placeBranch(sql, m[1]);
     if (!branch || (scope && branch !== scope)) return json({ error: 'not_found' }, 404, cors);
-    const body = await readJson(request);
-    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
-    if (!name) return json({ error: 'missing_name' }, 400, cors);
-    const person = await repo.addPerson(sql, {
-      placeId: m[1],
-      name,
-      phone: typeof body.phone === 'string' ? body.phone.trim() : null,
-      college: typeof body.college === 'string' ? body.college.trim() : null,
-      studyYear: typeof body.study_year === 'string' ? body.study_year.trim() : null,
-      town: typeof body.town === 'string' ? body.town.trim() : null,
-      relation: typeof body.relation === 'string' ? body.relation.trim() : null,
-    });
-    if (!person) return json({ error: 'server_error' }, 500, cors);
-    return json({ person }, 201, cors);
+    // إضافة المخدومين من حق الخادم المسؤول عن المكان، مش الأمين
+    return json({ error: 'servant_only' }, 403, cors);
   }
 
   if (path === '/api/admin/visits' && request.method === 'GET') {
