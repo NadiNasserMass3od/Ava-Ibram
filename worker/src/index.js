@@ -78,6 +78,10 @@ export async function handle(request, env, sql, now = new Date()) {
       return json({ user: publicUser(user) }, 200, cors);
     }
 
+    if (path === '/api/me' && request.method === 'POST') {
+      return await updateMe(request, sql, user, cors);
+    }
+
     if (path === '/api/password' && request.method === 'POST') {
       return await changePassword(request, env, sql, user, cors);
     }
@@ -275,6 +279,7 @@ function publicUser(user) {
   return {
     id: user.id,
     name: user.name,
+    username: user.username ?? null,
     role: user.role,
     branch_id: user.branch_id,
     branch_name: user.branch_name,
@@ -542,6 +547,41 @@ async function setLocation(request, sql, user, placeId, cors) {
   return json({ ok: true, lat, lon, previous: prev }, 200, cors);
 }
 
+// الخادم بيعدّل بياناته هو بس: الاسم، اليوزرنيم، التليفون. (كلمة السر لها مسار لوحده)
+async function updateMe(request, sql, user, cors) {
+  const body = await readJson(request);
+  const fields = {};
+
+  if (body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+    if (!name) return json({ error: 'missing_name' }, 400, cors);
+    fields.name = name;
+  }
+  if (body.phone !== undefined) {
+    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 20) : '';
+    fields.phone = phone || null;
+  }
+  if (body.username !== undefined) {
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
+    if (!username) return json({ error: 'missing_username' }, 400, cors);
+    if (!/^[a-z0-9._-]{3,40}$/.test(username)) return json({ error: 'bad_username' }, 400, cors);
+    if (username !== (user.username || '').toLowerCase()) {
+      if (await repo.usernameTaken(sql, username)) return json({ error: 'username_taken' }, 409, cors);
+    }
+    fields.username = username;
+  }
+
+  if (Object.keys(fields).length === 0) return json({ error: 'bad_request' }, 400, cors);
+
+  const updated = await repo.updateSelf(sql, user.id, fields);
+  if (!updated) return json({ error: 'not_found' }, 404, cors);
+  return json(
+    { user: publicUser({ ...user, name: updated.name, username: updated.username, phone: updated.phone }) },
+    200,
+    cors,
+  );
+}
+
 async function restoreLocation(request, sql, user, placeId, cors) {
   if (!RECORD_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
   const scope = branchScope(user);
@@ -551,23 +591,34 @@ async function restoreLocation(request, sql, user, placeId, cors) {
       : await repo.placeForAdmin(sql, null, placeId, scope);
   if (!row) return json({ error: 'not_found' }, 404, cors);
 
-  const last = await repo.lastLocationChange(sql, placeId);
-  if (!last || last.prev_lat == null || last.prev_lon == null) {
-    return json({ error: 'nothing_to_restore' }, 400, cors);
+  // history_id: إرجاع لسجل معيّن. من غيره: آخر موقع قبل التغيير الأخير (زي الأول).
+  const body = await readJson(request);
+  let target = null;
+  if (typeof body.history_id === 'string' && body.history_id) {
+    if (!isUuid(body.history_id)) return json({ error: 'bad_request' }, 400, cors);
+    const entry = await repo.locationChangeById(sql, placeId, body.history_id);
+    if (!entry) return json({ error: 'not_found' }, 404, cors);
+    target = { lat: entry.lat, lon: entry.lon, accuracy: entry.accuracy_m };
+  } else {
+    const last = await repo.lastLocationChange(sql, placeId);
+    if (!last || last.prev_lat == null || last.prev_lon == null) {
+      return json({ error: 'nothing_to_restore' }, 400, cors);
+    }
+    target = { lat: last.prev_lat, lon: last.prev_lon, accuracy: last.prev_accuracy_m };
   }
   await repo.addLocationChange(sql, {
     placeId,
-    lat: last.prev_lat,
-    lon: last.prev_lon,
-    accuracy: last.prev_accuracy_m,
+    lat: target.lat,
+    lon: target.lon,
+    accuracy: target.accuracy,
     userId: user.id,
     prevLat: row.lat,
     prevLon: row.lon,
     prevAccuracy: row.accuracy_m,
     restored: true,
   });
-  await repo.savePlaceLocation(sql, placeId, last.prev_lat, last.prev_lon, last.prev_accuracy_m);
-  return json({ ok: true, lat: last.prev_lat, lon: last.prev_lon }, 200, cors);
+  await repo.savePlaceLocation(sql, placeId, target.lat, target.lon, target.accuracy);
+  return json({ ok: true, lat: target.lat, lon: target.lon }, 200, cors);
 }
 
 async function updateDetails(request, sql, user, placeId, cors) {

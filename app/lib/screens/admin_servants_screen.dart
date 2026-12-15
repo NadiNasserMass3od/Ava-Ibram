@@ -249,7 +249,8 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                                   '${r.mustChange ? ' · لسه مغيرش كلمة السر' : ''}',
                                   style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
-                                trailing: PopupMenuButton<String>(
+                                // أمين الفرع: مفيش أي إجراءات من الشاشة دي
+                                trailing: r.role == 'branch_admin' ? null : PopupMenuButton<String>(
                                   onSelected: (v) {
                                     if (v == 'toggle') _toggle(r);
                                     if (v == 'password') _resetPassword(r);

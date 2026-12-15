@@ -68,7 +68,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       case 5:
         return AdminAttendanceScreen(session: widget.session);
       default:
-        return ReportScreen(session: widget.session);
+        return ReportScreen(session: widget.session, embedded: true);
     }
   }
 

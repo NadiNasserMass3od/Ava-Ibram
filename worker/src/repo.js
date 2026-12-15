@@ -34,6 +34,20 @@ export async function getServantAuth(sql, id) {
   return rows[0] ?? null;
 }
 
+// الخادم بيعدّل بياناته هو — مفيش branch_id ولا role هنا، دول مش بتاعته
+export async function updateSelf(sql, id, fields) {
+  const hasPhone = Object.prototype.hasOwnProperty.call(fields, 'phone');
+  const rows = await sql`
+    update servants
+       set name = coalesce(${fields.name ?? null}, name),
+           username = coalesce(${fields.username ?? null}, username),
+           phone = case when ${hasPhone} then ${fields.phone ?? null} else phone end
+     where id = ${id}::uuid
+    returning name, username, phone
+  `;
+  return rows[0] ?? null;
+}
+
 export async function updatePassword(sql, id, hash, salt, iterations) {
   const rows = await sql`
     update servants
@@ -297,6 +311,7 @@ export async function assignPlaceServant(sql, { placeId, servantId, branchId, is
                      and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid))
       and exists (select 1 from servants s
                    where s.id = ${servantId}::uuid and s.is_active
+                     and s.role = 'servant'
                      and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))
     on conflict (place_id, servant_id) do update set is_primary = excluded.is_primary
     returning place_id, servant_id, is_primary
@@ -322,7 +337,7 @@ export async function listServants(sql, branchId) {
     select id, name, username, role, phone
     from servants
     where is_active
-      and role in ('servant', 'branch_admin')
+      and role = 'servant'
       and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
     order by name
   `;
@@ -681,6 +696,17 @@ export async function locationHistory(sql, placeId, limit = 10) {
     order by c.changed_at desc
     limit ${Math.min(Number(limit) || 10, 50)}
   `;
+}
+
+export async function locationChangeById(sql, placeId, id) {
+  const rows = await sql`
+    select id, lat, lon, accuracy_m, changed_at
+    from place_location_changes
+    where place_id = ${placeId}::uuid
+      and id = ${id}::uuid
+    limit 1
+  `;
+  return rows[0] ?? null;
 }
 
 export async function lastLocationChange(sql, placeId) {

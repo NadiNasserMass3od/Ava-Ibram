@@ -7,20 +7,27 @@ import 'theme.dart';
 /// نفس لون الخدمة، بيتغيّر مع الثيم
 const Color kBrand = AppPalette.brand;
 
+/// عزل اتجاه: بيخلّي الأرقام والتواريخ تتقرأ من الشمال لليمين جوّه الجملة العربية.
+/// LRI (U+2066) قبل النص و PDI (U+2069) بعده.
+String ltr(String text) {
+  if (text.isEmpty) return text;
+  return '\u2066$text\u2069';
+}
+
 String formatDate(String iso) {
   if (iso.isEmpty) return '';
   final parts = iso.split('-');
-  if (parts.length != 3) return iso;
-  return '${parts[2]}/${parts[1]}/${parts[0]}';
+  if (parts.length != 3) return ltr(iso);
+  return ltr('${parts[2]}/${parts[1]}/${parts[0]}');
 }
 
 String formatDateTime(String? iso) {
   if (iso == null || iso.isEmpty) return '';
   final dt = DateTime.tryParse(iso)?.toLocal();
-  if (dt == null) return iso;
+  if (dt == null) return ltr(iso);
   final d = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
   final t = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-  return '$d - $t';
+  return ltr('$d - $t');
 }
 
 void showError(BuildContext context, Object error) {
@@ -446,6 +453,71 @@ class BrandHeader extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.22),
                     ),
                   Expanded(child: _HeaderStatTile(stat: stats[i])),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// كارت متدرّج بأرقام ذهبية وصفوف متساوية — نفس لغة هيدر الشاشة،
+/// بس لصفوف أرقام تحت بعض (٣ + ٢ مثلًا) من غير ما يبان مبعثر.
+class BrandStatsCard extends StatelessWidget {
+  const BrandStatsCard({
+    super.key,
+    required this.title,
+    required this.rows,
+    this.margin = const EdgeInsets.only(bottom: AppSpace.l),
+  });
+
+  final String title;
+  final List<List<HeaderStat>> rows;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: kBrandGradient,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        boxShadow: [
+          BoxShadow(color: AppPalette.brand.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.right,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'PlexArabic',
+              fontSize: AppFontSize.title,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              height: 1.3,
+            ),
+          ),
+          for (var r = 0; r < rows.length; r++) ...[
+            SizedBox(height: r == 0 ? AppSpace.m : AppSpace.l),
+            Row(
+              children: [
+                for (var i = 0; i < rows[r].length; i++) ...[
+                  if (i > 0)
+                    Container(
+                      width: 1,
+                      height: 34,
+                      margin: const EdgeInsets.symmetric(horizontal: AppSpace.m),
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  Expanded(child: _HeaderStatTile(stat: rows[r][i])),
                 ],
               ],
             ),

@@ -234,8 +234,8 @@ class _CampaignCard extends StatelessWidget {
             Row(
               children: [
                 _Stat(label: isAdmin ? 'أماكن مسندة' : 'أماكني', value: '${c.placesTotal}'),
-                _Stat(label: 'اتزارت', value: '${c.placesDone}'),
-                _Stat(label: 'فاضل', value: '${c.placesLeft}'),
+                _Stat(label: 'تم الافتقاد', value: '${c.placesDone}'),
+                _Stat(label: 'لم يتم الافتقاد', value: '${c.placesLeft}'),
                 if (isAdmin) _Stat(label: 'خدام', value: '${c.servantsCount}'),
               ],
             ),
@@ -250,7 +250,7 @@ class _CampaignCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'اتزار ${c.placesDone} من ${c.placesTotal} (${c.percent}٪)',
+              'تم الافتقاد ${c.placesDone} من ${c.placesTotal} (${ltr('${c.percent}%')})',
               style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
             ),
             const SizedBox(height: AppSpace.m),

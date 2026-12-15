@@ -103,7 +103,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
                                 style: const TextStyle(fontSize: AppFontSize.caption),
                               ),
                               trailing: Text(
-                                p.done ? 'اتزار' : 'فاضل',
+                                p.done ? 'تم الافتقاد' : 'لم يتم الافتقاد',
                                 style: TextStyle(
                                   fontSize: AppFontSize.caption,
                                   color: p.done ? context.brandColor : context.warnColor,

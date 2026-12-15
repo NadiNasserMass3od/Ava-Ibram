@@ -24,6 +24,53 @@ await db.query(
   ['22222222-2222-4222-8222-000000000009', 'نادي ناصر مسعود (مالك تجريبي)', 'nadi', ownerHash, ownerSalt, '01000000009'],
 );
 
+// فرع تجربة تاني (نفس شكل اللي على تليفون صاحب البرنامج) — بيانات وهمية بس
+await db.exec(`
+insert into branches (id, name, responsible_name, phone) values
+  ('11111111-1111-4111-8111-000000000002', 'إدارة أسيوط', 'بستافرو صليب', '01000000012')
+  on conflict (id) do nothing;
+
+insert into servants (id, branch_id, name, role, username, password_hash, password_salt, password_iterations, must_change_password, phone) values
+  ('22222222-2222-4222-8222-000000000011', '11111111-1111-4111-8111-000000000002', 'بستافرو صليب', 'branch_admin', 'bestafros', 'pbOVFzWQH84vibsAff7D1nv7C5a9-v4_j0As1ZceirU', 'bWluYS1kZW1vLXNhbHQwMQ', 100000, false, '01000000012'),
+  ('22222222-2222-4222-8222-000000000012', '11111111-1111-4111-8111-000000000002', 'نادي ناصر', 'servant', 'nadin', 'pbOVFzWQH84vibsAff7D1nv7C5a9-v4_j0As1ZceirU', 'bWluYS1kZW1vLXNhbHQwMQ', 100000, false, '01279187774')
+  on conflict (id) do nothing;
+
+insert into places (id, branch_id, address, floor, apartment_no, lat, lon, accuracy_m, notes) values
+  ('33333333-3333-4333-8333-000000000011', '11111111-1111-4111-8111-000000000002', 'المدينة الجامعية', null, null, 27.18090, 31.18370, 16, 'مافيش حد روجعا البلد'),
+  ('33333333-3333-4333-8333-000000000012', '11111111-1111-4111-8111-000000000002', 'بيت أنبا أنطونيوس', null, null, 27.18220, 31.18560, 22, null),
+  ('33333333-3333-4333-8333-000000000013', '11111111-1111-4111-8111-000000000002', 'بيت طرطا', null, null, 27.18410, 31.18790, 30, null)
+  on conflict (id) do nothing;
+
+insert into place_servants (place_id, servant_id, is_primary) values
+  ('33333333-3333-4333-8333-000000000011', '22222222-2222-4222-8222-000000000012', true),
+  ('33333333-3333-4333-8333-000000000012', '22222222-2222-4222-8222-000000000012', true),
+  ('33333333-3333-4333-8333-000000000013', '22222222-2222-4222-8222-000000000012', true)
+  on conflict do nothing;
+
+insert into people (id, place_id, name, phone, college, study_year, town) values
+  ('44444444-4444-4444-8444-000000000021', '33333333-3333-4333-8333-000000000011', 'فادي هاني', '01275317044', 'هندسة', 'تالتة', 'أسيوط')
+  on conflict (id) do nothing;
+
+insert into campaigns (id, branch_id, name, starts_on, ends_on, status) values
+  ('55555555-5555-4555-8555-000000000011', '11111111-1111-4111-8111-000000000002', 'افتقاد ديسمبر', '2026-12-15', '2027-01-14', 'open')
+  on conflict (id) do nothing;
+
+insert into assignments (id, campaign_id, place_id, servant_id, is_primary) values
+  ('66666666-6666-4666-8666-000000000011', '55555555-5555-4555-8555-000000000011', '33333333-3333-4333-8333-000000000011', '22222222-2222-4222-8222-000000000012', true),
+  ('66666666-6666-4666-8666-000000000012', '55555555-5555-4555-8555-000000000011', '33333333-3333-4333-8333-000000000012', '22222222-2222-4222-8222-000000000012', true),
+  ('66666666-6666-4666-8666-000000000013', '55555555-5555-4555-8555-000000000011', '33333333-3333-4333-8333-000000000013', '22222222-2222-4222-8222-000000000012', true)
+  on conflict do nothing;
+
+insert into visits (id, assignment_id, campaign_id, place_id, servant_id, visited_at, notes, client_id) values
+  ('77777777-7777-4777-8777-000000000011', '66666666-6666-4666-8666-000000000011', '55555555-5555-4555-8555-000000000011', '33333333-3333-4333-8333-000000000011', '22222222-2222-4222-8222-000000000012', now() - interval '2 hours', 'مافيش حد روجعا البلد', 'seed-visit-1')
+  on conflict do nothing;
+
+insert into place_location_changes (id, place_id, lat, lon, accuracy_m, prev_lat, prev_lon, prev_accuracy_m, changed_by, changed_at, restored) values
+  ('88888888-8888-4888-8888-000000000011', '33333333-3333-4333-8333-000000000011', 27.18095, 31.18375, 88, 27.18090, 31.18370, 16, '22222222-2222-4222-8222-000000000012', now() - interval '1 day 3 hours', false),
+  ('88888888-8888-4888-8888-000000000012', '33333333-3333-4333-8333-000000000011', 27.18090, 31.18370, 16, 27.18095, 31.18375, 88, '22222222-2222-4222-8222-000000000012', now() - interval '1 day 2 hours', true)
+  on conflict (id) do nothing;
+`);
+
 const sql = async (strings, ...values) => {
   const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ''), '');
   const res = await db.query(text, values);

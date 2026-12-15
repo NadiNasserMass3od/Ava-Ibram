@@ -41,6 +41,14 @@ class Session extends ChangeNotifier {
     await _apply(res);
   }
 
+  /// بعد تعديل بياناتي (الاسم/اليوزرنيم/التليفون): بنحدّث المستخدم المحفوظ
+  Future<void> applyUser(Map<String, dynamic> json) async {
+    final next = User.fromJson(json);
+    user = next;
+    await _prefs.setString(_userKey, jsonEncode(json));
+    notifyListeners();
+  }
+
   /// بعد تغيير كلمة السر السيرفر بيرجّع توكن جديد
   Future<void> applyAuthResponse(Map<String, dynamic> res) async => _apply(res);
 

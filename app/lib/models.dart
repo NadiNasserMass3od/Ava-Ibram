@@ -6,6 +6,7 @@ class User {
     required this.name,
     required this.role,
     required this.branchName,
+    this.username = '',
     this.phone,
     this.mustChangePassword = false,
   });
@@ -14,6 +15,7 @@ class User {
   final String name;
   final String role;
   final String branchName;
+  final String username;
   final String? phone;
   final bool mustChangePassword;
 
@@ -39,6 +41,7 @@ class User {
         name: '${j['name'] ?? ''}',
         role: '${j['role'] ?? 'servant'}',
         branchName: '${j['branch_name'] ?? ''}',
+        username: '${j['username'] ?? ''}',
         phone: j['phone'] as String?,
         mustChangePassword: j['must_change_password'] == true,
       );

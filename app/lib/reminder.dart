@@ -6,25 +6,51 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 class ReminderSettings {
-  const ReminderSettings({required this.enabled, required this.hour, required this.minute});
+  const ReminderSettings({
+    required this.enabled,
+    required this.hour,
+    required this.minute,
+    this.weekdays = allWeekdays,
+  });
+
+  /// أيام الأسبوع بأرقام DateTime (١ = الاتنين … ٧ = الحد)
+  static const Set<int> allWeekdays = {1, 2, 3, 4, 5, 6, 7};
 
   final bool enabled;
   final int hour;
   final int minute;
 
+  /// الأيام اللي الإشعار بيوصل فيها. الافتراضي كل يوم.
+  final Set<int> weekdays;
+
   String get label => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-  ReminderSettings copyWith({bool? enabled, int? hour, int? minute}) => ReminderSettings(
+  bool get isEveryDay => weekdays.length == 7;
+
+  ReminderSettings copyWith({bool? enabled, int? hour, int? minute, Set<int>? weekdays}) => ReminderSettings(
         enabled: enabled ?? this.enabled,
         hour: hour ?? this.hour,
         minute: minute ?? this.minute,
+        weekdays: weekdays ?? this.weekdays,
       );
 }
+
+/// أسماء الأيام بالعربي، مرتبة من السبت للجمعة زي عُرف الخدمة
+const List<MapEntry<int, String>> kWeekdayNames = [
+  MapEntry(6, 'السبت'),
+  MapEntry(7, 'الحد'),
+  MapEntry(1, 'الاتنين'),
+  MapEntry(2, 'التلات'),
+  MapEntry(3, 'الأربع'),
+  MapEntry(4, 'الخميس'),
+  MapEntry(5, 'الجمعة'),
+];
 
 class ReminderStore {
   static const _enabledKey = 'reminder_enabled';
   static const _hourKey = 'reminder_hour';
   static const _minuteKey = 'reminder_minute';
+  static const _weekdaysKey = 'reminder_weekdays';
 
   static Future<ReminderSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -32,7 +58,19 @@ class ReminderStore {
       enabled: prefs.getBool(_enabledKey) ?? false,
       hour: prefs.getInt(_hourKey) ?? 19,
       minute: prefs.getInt(_minuteKey) ?? 0,
+      weekdays: _parseDays(prefs.getString(_weekdaysKey)),
     );
+  }
+
+  static Set<int> _parseDays(String? raw) {
+    if (raw == null || raw.isEmpty) return ReminderSettings.allWeekdays;
+    final days = raw
+        .split(',')
+        .map((e) => int.tryParse(e.trim()))
+        .whereType<int>()
+        .where((d) => d >= 1 && d <= 7)
+        .toSet();
+    return days.isEmpty ? ReminderSettings.allWeekdays : days;
   }
 
   static Future<void> save(ReminderSettings settings) async {
@@ -40,6 +78,7 @@ class ReminderStore {
     await prefs.setBool(_enabledKey, settings.enabled);
     await prefs.setInt(_hourKey, settings.hour);
     await prefs.setInt(_minuteKey, settings.minute);
+    await prefs.setString(_weekdaysKey, (settings.weekdays.toList()..sort()).join(','));
   }
 
   /// بيتشال مع الخروج، زي أي إعداد تاني على الجهاز
@@ -48,6 +87,7 @@ class ReminderStore {
     await prefs.remove(_enabledKey);
     await prefs.remove(_hourKey);
     await prefs.remove(_minuteKey);
+    await prefs.remove(_weekdaysKey);
   }
 }
 
@@ -142,23 +182,31 @@ class ReminderService {
         return;
       }
       final now = tz.TZDateTime.now(tz.local);
-      var when = tz.TZDateTime(tz.local, now.year, now.month, now.day, settings.hour, settings.minute);
-      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+      final days = settings.weekdays.isEmpty ? ReminderSettings.allWeekdays : settings.weekdays;
+      final body = placesLeft == 1
+          ? 'لم يتم الافتقاد: مكان واحد في افتقاد «$campaignName». افتح البرنامج وكمّل.'
+          : 'لم يتم الافتقاد: $placesLeft أماكن في افتقاد «$campaignName». افتح البرنامج وكمّل.';
 
-      await _plugin.zonedSchedule(
-        id: _id,
-        title: 'افتقاد لسه',
-        body: placesLeft == 1
-            ? 'فاضل مكان واحد في افتقاد «$campaignName». افتح البرنامج وكمّل.'
-            : 'فاضل $placesLeft أماكن في افتقاد «$campaignName». افتح البرنامج وكمّل.',
-        scheduledDate: when,
-        notificationDetails: _details,
-        // تقريبي مقصود: مش بنطلب صلاحية exact alarm، والجدولة بتفضل شغالة بعد قفل التطبيق
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        // يتكرر كل يوم على نفس الوقت
-        matchDateTimeComponents: DateTimeComponents.time,
-        payload: 'reminder',
-      );
+      // إشعار لكل يوم مختار، وكل واحد متظبط على يوم الأسبوع بتاعه
+      await cancel();
+      for (final day in days) {
+        var when = tz.TZDateTime(tz.local, now.year, now.month, now.day, settings.hour, settings.minute);
+        while (when.weekday != day || !when.isAfter(now)) {
+          when = when.add(const Duration(days: 1));
+        }
+        await _plugin.zonedSchedule(
+          id: _id + day,
+          title: 'افتقاد لسه',
+          body: body,
+          scheduledDate: when,
+          notificationDetails: _details,
+          // تقريبي مقصود: مش بنطلب صلاحية exact alarm، والجدولة بتفضل شغالة بعد قفل التطبيق
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          // يتكرر أسبوعيًا على نفس اليوم والوقت
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+          payload: 'reminder',
+        );
+      }
     } catch (_) {
       // لو الجدولة فشلت، التطبيق يكمل عادي
     }
@@ -166,9 +214,11 @@ class ReminderService {
 
   static Future<void> cancel() async {
     if (!supported) return;
-    try {
-      await _plugin.cancel(id: _id);
-    } catch (_) {}
+    for (var day = 1; day <= 7; day++) {
+      try {
+        await _plugin.cancel(id: _id + day);
+      } catch (_) {}
+    }
   }
 
   static const NotificationDetails _details = NotificationDetails(

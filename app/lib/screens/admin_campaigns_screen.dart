@@ -260,7 +260,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                                     ),
                                     const SizedBox(height: 12),
                                     Text(
-                                      'أماكن ${c.placesTotal} · اتزارت ${c.placesDone} (${c.percent}٪) · خدام ${c.servantsCount}',
+                                      'أماكن ${c.placesTotal} · تم الافتقاد ${c.placesDone} (${ltr('${c.percent}%')}) · خدام ${c.servantsCount}',
                                       style: const TextStyle(fontSize: AppFontSize.caption),
                                     ),
                                     const SizedBox(height: 8),

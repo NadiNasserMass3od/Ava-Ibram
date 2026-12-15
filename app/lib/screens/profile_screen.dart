@@ -31,7 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() => _reminder = settings);
   }
 
-  /// بيجيب الافتقاد المفتوحة عشان يعرف فاضل كام مكان، وبعدين يظبط التذكير
+  /// بيجيب الافتقاد المفتوحة عشان يعرف كام مكان لسه، وبعدين يظبط التذكير
   Future<void> _applyReminder(ReminderSettings settings) async {
     await ReminderStore.save(settings);
     if (mounted) setState(() => _reminder = settings);
@@ -57,6 +57,98 @@ class _ProfileScreenState extends State<ProfileScreen> {
       placesLeft: placesLeft,
       campaignName: campaignName,
     );
+  }
+
+  /// تعديل بياناتي: الاسم، اسم الدخول، التليفون (كلمة السر ليها شاشة لوحدها)
+  Future<void> _editProfile() async {
+    final user = widget.session.user;
+    if (user == null) return;
+    final nameCtrl = TextEditingController(text: user.name);
+    final userCtrl = TextEditingController(text: user.username);
+    final phoneCtrl = TextEditingController(text: user.phone ?? '');
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تعديل بياناتي'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameCtrl,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'الاسم'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'اكتب الاسم' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: userCtrl,
+                textInputAction: TextInputAction.next,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'اسم الدخول'),
+                validator: (v) {
+                  final value = (v ?? '').trim().toLowerCase();
+                  if (value.isEmpty) return 'اكتب اسم الدخول';
+                  if (!RegExp(r'^[a-z0-9._-]{3,40}$').hasMatch(value)) {
+                    return 'حروف إنجليزي وأرقام بس، ٣ حروف على الأقل';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'التليفون'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() != true) return;
+              Navigator.of(ctx).pop(true);
+            },
+            child: const Text('احفظ'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    try {
+      final res = await widget.session.api.post('/api/me', {
+        'name': nameCtrl.text.trim(),
+        'username': userCtrl.text.trim().toLowerCase(),
+        'phone': phoneCtrl.text.trim(),
+      });
+      final updated = (res['user'] as Map?)?.cast<String, dynamic>();
+      if (updated != null) await widget.session.applyUser(updated);
+      if (!mounted) return;
+      setState(() {});
+      showInfo(context, 'بياناتك اتعدلت');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  /// اختيار أيام الأسبوع اللي الإشعار يوصّل فيها
+  Future<void> _toggleDay(int day, bool on) async {
+    final next = Set<int>.from(_reminder.weekdays);
+    if (on) {
+      next.add(day);
+    } else {
+      if (next.length <= 1) {
+        showInfo(context, 'لازم تختار يوم واحد على الأقل');
+        return;
+      }
+      next.remove(day);
+    }
+    await _applyReminder(_reminder.copyWith(weekdays: next));
   }
 
   Future<void> _toggleReminder(bool value) async {
@@ -112,6 +204,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.badge_outlined),
+                  title: const Text('اسم الدخول'),
+                  subtitle: Text(ltr(user.username)),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined),
                   title: const Text('الصفة'),
                   subtitle: Text(user.roleLabel),
                 ),
@@ -124,7 +221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ListTile(
                     leading: const Icon(Icons.call_outlined),
                     title: const Text('التليفون'),
-                    subtitle: Text(user.phone!),
+                    subtitle: Text(ltr(user.phone!)),
                   ),
               ],
             ),
@@ -149,6 +246,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onTap: _busy ? null : _pickTime,
                     ),
                   if (_reminder.enabled)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('أيام الإشعار', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Text(
+                            _reminder.isEveryDay ? 'كل يوم' : 'الأيام المختارة بس',
+                            style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final day in kWeekdayNames)
+                                FilterChip(
+                                  label: Text(day.value),
+                                  selected: _reminder.weekdays.contains(day.key),
+                                  onSelected: _busy ? null : (on) => _toggleDay(day.key, on),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_reminder.enabled)
                     ListTile(
                       leading: const Icon(Icons.notification_add_outlined),
                       title: const Text('جرّب الإشعار دلوقتي'),
@@ -166,6 +291,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('تعديل بياناتي'),
+              subtitle: const Text('الاسم، اسم الدخول، التليفون'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: _editProfile,
+            ),
+          ),
           const SizedBox(height: 12),
           Card(
             child: ListTile(

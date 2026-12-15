@@ -42,7 +42,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
             .toList();
         _servants = ((servantsRes['servants'] as List?) ?? const [])
             .map((e) => ServantRow.fromJson((e as Map).cast<String, dynamic>()))
-            .where((s) => s.active)
+            .where((s) => s.active && s.role == 'servant')
             .toList();
         _loading = false;
       });

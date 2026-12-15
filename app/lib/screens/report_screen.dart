@@ -7,9 +7,12 @@ import '../ui.dart';
 /// تقرير الفرع: الأماكن، عدد المخدومين في كل مكان، إجمالي الناس، الخدام، والمسؤولين.
 /// المالك بيشوف كل فرع لوحده + إجمالي الخدمة.
 class ReportScreen extends StatefulWidget {
-  const ReportScreen({super.key, required this.session, this.owner = false});
+  const ReportScreen({super.key, required this.session, this.owner = false, this.embedded = false});
   final Session session;
   final bool owner;
+
+  /// جوّه تبويب: مفيش سهم رجوع جانب العنوان، الشريط فوق بس هو اللي بيرجع
+  final bool embedded;
 
   @override
   State<ReportScreen> createState() => _ReportScreenState();
@@ -56,7 +59,10 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.owner ? 'تقرير الخدمة' : 'تقرير الفرع')),
+      appBar: AppBar(
+        title: Text(widget.owner ? 'تقرير الخدمة' : 'تقرير الفرع'),
+        automaticallyImplyLeading: !widget.embedded,
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -67,31 +73,19 @@ class _ReportScreenState extends State<ReportScreen> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       if (widget.owner)
-                        Card(
-                          color: context.brandColor.withValues(alpha: 0.08),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-                            child: Column(
-                              children: [
-                                const Text('إجمالي الخدمة', style: TextStyle(fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    _Stat(label: 'فروع', value: _n(_totals['branches'])),
-                                    _Stat(label: 'أماكن', value: _n(_totals['places'])),
-                                    _Stat(label: 'مخدومين', value: _n(_totals['people'])),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    _Stat(label: 'خدام', value: _n(_totals['servants'])),
-                                    _Stat(label: 'مسؤولين', value: _n(_totals['admins'])),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
+                        BrandStatsCard(
+                          title: 'إجمالي الخدمة',
+                          rows: [
+                            [
+                              HeaderStat('فروع', '${_n(_totals['branches'])}'),
+                              HeaderStat('أماكن', '${_n(_totals['places'])}'),
+                              HeaderStat('مخدومين', '${_n(_totals['people'])}'),
+                            ],
+                            [
+                              HeaderStat('خدام', '${_n(_totals['servants'])}'),
+                              HeaderStat('مسؤولين', '${_n(_totals['admins'])}'),
+                            ],
+                          ],
                         ),
                       const SizedBox(height: 8),
                       for (final b in _branches) _BranchReport(branch: b, n: _n),

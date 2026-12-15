@@ -7,6 +7,7 @@ import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'place_history_screen.dart';
 import 'visit_screen.dart';
 
 class PlaceScreen extends StatefulWidget {
@@ -184,6 +185,21 @@ class _PlaceScreenState extends State<PlaceScreen> {
       await _loadHistory();
     } catch (e) {
       if (mounted) showError(context, e);
+    }
+  }
+
+  /// سجل تغييرات الموقع في شاشة لوحدها
+  Future<void> _openHistory() async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => PlaceHistoryScreen(
+        session: widget.session,
+        placeId: widget.placeId,
+        placeLabel: _place?.address,
+      ),
+    ));
+    if (changed == true && mounted) {
+      await _load();
+      await _loadHistory();
     }
   }
 
@@ -428,6 +444,11 @@ class _PlaceScreenState extends State<PlaceScreen> {
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: const Text('تفاصيل المكان'),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: _openHistory,
+                      icon: const Icon(Icons.history, size: 18),
+                      label: const Text('السجل'),
+                    ),
                     if (_history.isNotEmpty && _history.first['prev_lat'] != null)
                       OutlinedButton.icon(
                         onPressed: _restoreLocation,
@@ -489,24 +510,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
               ),
             ),
           ),
-        if (_history.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text('سجل تغييرات الموقع', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.subtitle)),
-          const SizedBox(height: 8),
-          ..._history.take(5).map((h) {
-            final who = '${h['changed_by_name'] ?? 'حد'}';
-            final when = formatDateTime(h['changed_at'] as String?);
-            final acc = h['accuracy_m'];
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                '${h['restored'] == true ? 'رجوع' : 'تغيير'} — $who · $when'
-                '${acc is num ? ' · دقة ${acc.toStringAsFixed(0)} م' : ''}',
-                style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
-              ),
-            );
-          }),
-        ],
         const SizedBox(height: 12),
         Row(
           children: [
