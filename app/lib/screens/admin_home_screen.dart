@@ -25,7 +25,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   static const _sections = <String>[
     'الخدام',
     'الافتقادات',
-    'الإسناد',
+    'مسؤول كل مكان',
     'الأماكن',
     'الزيارات',
     'الحضور',

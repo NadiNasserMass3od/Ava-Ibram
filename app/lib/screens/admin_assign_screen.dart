@@ -82,7 +82,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
         await widget.session.api.post('/api/admin/places/${place.id}/servants/$id/remove', {});
       }
       if (!mounted) return;
-      showInfo(context, 'اتحفظ الإسناد');
+      showInfo(context, 'اتحفظ المسؤولين');
       await _load();
     } catch (e) {
       if (mounted) showError(context, e);
@@ -115,7 +115,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
             return Padding(
               padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
               child: Text(
-                'الإسناد بيفضل طول السنة. اضغط على المكان واختار المسؤولين عنه.',
+                'مسؤول كل مكان بيفضل طول السنة. اضغط على المكان واختار المسؤولين عنه.',
                 style: TextStyle(fontSize: 12, color: context.mutedText),
               ),
             );
