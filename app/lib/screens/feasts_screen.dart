@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../reminder.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -21,41 +19,15 @@ class _FeastsScreenState extends State<FeastsScreen> {
   List<Map<String, dynamic>> _rows = const [];
   bool _loading = true;
   Object? _error;
-  FeastReminderSettings _reminder = const FeastReminderSettings();
 
   @override
   void initState() {
     super.initState();
     _load();
-    _loadReminder();
   }
 
-  Future<void> _loadReminder() async {
-    final s = await FeastReminderStore.load();
-    if (mounted) setState(() => _reminder = s);
-  }
 
-  Future<void> _applyReminder(FeastReminderSettings next) async {
-    setState(() => _reminder = next);
-    await FeastReminderStore.save(next);
-    if (next.enabled && !kIsWeb) {
-      final ok = await ReminderService.requestPermission();
-      if (!ok && mounted) {
-        showInfo(context, 'محتاج إذن الإشعارات من إعدادات الموبايل عشان التذكير يشتغل');
-      }
-    }
-    await FeastReminderService.schedule(next);
-    if (mounted) showInfo(context, next.enabled ? 'التذكير بقى على ${next.label}' : 'التذكير اتوقف');
-  }
 
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: _reminder.hour, minute: _reminder.minute),
-    );
-    if (picked == null) return;
-    await _applyReminder(_reminder.copyWith(hour: picked.hour, minute: picked.minute));
-  }
 
   Future<void> _load() async {
     setState(() {
@@ -208,34 +180,6 @@ class _FeastsScreenState extends State<FeastsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.notifications_active_outlined),
-                  title: const Text('تذكير الأعياد'),
-                  subtitle: Text(
-                    ReminderService.supported
-                        ? 'إشعار كل يوم الساعة ${_reminder.label}'
-                        : 'الإشعارات على الموبايل بس',
-                    style: const TextStyle(fontSize: AppFontSize.caption),
-                  ),
-                  value: _reminder.enabled,
-                  onChanged: ReminderService.supported
-                      ? (v) => _applyReminder(_reminder.copyWith(enabled: v))
-                      : null,
-                ),
-                if (ReminderService.supported && _reminder.enabled)
-                  ListTile(
-                    leading: const Icon(Icons.schedule),
-                    title: const Text('وقت الإشعار'),
-                    subtitle: Text(_reminder.label),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: _pickTime,
-                  ),
-              ],
-            ),
-          ),
           const SizedBox(height: 12),
           Text(
             'عيد النهاردة',

@@ -135,13 +135,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         actions: [
           IconButton(
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => FeastsScreen(session: widget.session)),
-            ),
-            icon: const Icon(Icons.cake_outlined),
-            tooltip: 'الأعياد',
-          ),
-          IconButton(
-            onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => ProfileScreen(session: widget.session)),
             ),
             icon: const Icon(Icons.account_circle_outlined),

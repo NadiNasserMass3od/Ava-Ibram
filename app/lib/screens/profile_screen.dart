@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -397,6 +398,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 12),
           _ThemeCard(),
+          if (widget.session.user?.isAdmin == true || widget.session.user?.role == 'owner') ...[
+            const SizedBox(height: 12),
+            _FeastReminderCard(),
+          ],
           const SizedBox(height: 12),
           const _ContactCard(),
           const SizedBox(height: 12),
@@ -599,6 +604,84 @@ class _ContactCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// تذكير أعياد الميلاد — في الضبط، وبيظهر للأمين بس
+class _FeastReminderCard extends StatefulWidget {
+  const _FeastReminderCard();
+
+  @override
+  State<_FeastReminderCard> createState() => _FeastReminderCardState();
+}
+
+class _FeastReminderCardState extends State<_FeastReminderCard> {
+  FeastReminderSettings _reminder = const FeastReminderSettings();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final s = await FeastReminderStore.load();
+    if (mounted) setState(() => _reminder = s);
+  }
+
+  Future<void> _apply(FeastReminderSettings next) async {
+    setState(() => _reminder = next);
+    await FeastReminderStore.save(next);
+    if (next.enabled && !kIsWeb) {
+      final ok = await ReminderService.requestPermission();
+      if (!ok && mounted) {
+        showInfo(context, 'محتاج إذن الإشعارات من إعدادات الموبايل عشان التذكير يشتغل');
+      }
+    }
+    await FeastReminderService.schedule(next);
+    if (mounted) showInfo(context, next.enabled ? 'التذكير بقى على ${next.label}' : 'التذكير اتوقف');
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _reminder.hour, minute: _reminder.minute),
+    );
+    if (picked == null) return;
+    await _apply(_reminder.copyWith(hour: picked.hour, minute: picked.minute));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.cake_outlined),
+            title: const Text('تذكير أعياد الميلاد'),
+            subtitle: Text(
+              ReminderService.supported
+                  ? 'إشعار كل يوم الساعة ${_reminder.label}'
+                  : 'الإشعارات على الموبايل بس',
+              style: const TextStyle(fontSize: AppFontSize.caption),
+            ),
+            value: _reminder.enabled,
+            onChanged: ReminderService.supported
+                ? (v) => _apply(_reminder.copyWith(enabled: v))
+                : null,
+          ),
+          if (ReminderService.supported && _reminder.enabled)
+            ListTile(
+              leading: const Icon(Icons.schedule),
+              title: const Text('وقت الإشعار'),
+              subtitle: Text(_reminder.label),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: _pickTime,
+            ),
+        ],
       ),
     );
   }

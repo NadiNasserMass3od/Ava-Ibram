@@ -89,13 +89,12 @@ class _ReportScreenState extends State<ReportScreen> {
                       if (widget.owner)
                         BrandStatsCard(
                           title: 'إجمالي الخدمة',
+                          // صف واحد بخمس أرقام — أنضف من صفين ٣ و٢
                           rows: [
                             [
                               HeaderStat('فروع', '${_n(_totals['branches'])}'),
                               HeaderStat('أماكن', '${_n(_totals['places'])}'),
                               HeaderStat('مخدومين', '${_n(_totals['people'])}'),
-                            ],
-                            [
                               HeaderStat('خدام', '${_n(_totals['servants'])}'),
                               HeaderStat('مسؤولين', '${_n(_totals['admins'])}'),
                             ],
