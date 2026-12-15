@@ -19,7 +19,6 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -29,28 +28,14 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
 
   List<Map<String, dynamic>> get _visible {
     final q = _q.trim().toLowerCase();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
     return _rows.where((v) {
       final present = ((v['present'] as List?) ?? const []).map((e) => '$e').join(' ');
-      final hit = q.isEmpty ||
+      return q.isEmpty ||
           '${v['address'] ?? ''}'.toLowerCase().contains(q) ||
           '${v['servant_name'] ?? ''}'.toLowerCase().contains(q) ||
           '${v['campaign_name'] ?? ''}'.toLowerCase().contains(q) ||
           present.toLowerCase().contains(q) ||
           '${v['visited_at'] ?? ''}'.contains(q);
-      if (!hit) return false;
-      final at = DateTime.tryParse('${v['visited_at'] ?? ''}')?.toLocal();
-      switch (_filter) {
-        case 'النهاردة':
-          return at != null && !at.isBefore(today);
-        case 'آخر ٧ أيام':
-          return at != null && at.isAfter(today.subtract(const Duration(days: 7)));
-        case 'آخر ٣٠ يوم':
-          return at != null && at.isAfter(today.subtract(const Duration(days: 30)));
-        default:
-          return true;
-      }
     }).toList();
   }
 
@@ -94,9 +79,6 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                     SearchFilterBar(
                       controller: _searchCtrl,
                       hint: 'دوّر بالمكان أو الخادم أو الافتقاد',
-                      filters: const ['الكل', 'النهاردة', 'آخر ٧ أيام', 'آخر ٣٠ يوم'],
-                      selected: _filter,
-                      onFilter: (f) => setState(() => _filter = f),
                       onChanged: (v) => setState(() => _q = v),
                     ),
                     Expanded(

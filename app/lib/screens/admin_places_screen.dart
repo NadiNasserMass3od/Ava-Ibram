@@ -22,7 +22,6 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -33,24 +32,11 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   List<AdminPlace> get _visible {
     final q = _q.trim().toLowerCase();
     return _rows.where((p) {
-      final hit = q.isEmpty ||
+      return q.isEmpty ||
           p.address.toLowerCase().contains(q) ||
           (p.floor ?? '').contains(q) ||
           (p.apartmentNo ?? '').contains(q) ||
           p.servants.any((s) => s.name.toLowerCase().contains(q));
-      if (!hit) return false;
-      switch (_filter) {
-        case 'عليه موقع':
-          return p.hasLocation;
-        case 'مسند':
-          return p.servants.isNotEmpty;
-        case 'مش مسند':
-          return p.servants.isEmpty;
-        case 'فيه مخدومين':
-          return p.people > 0;
-        default:
-          return true;
-      }
     }).toList();
   }
 
@@ -196,9 +182,6 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                     SearchFilterBar(
                       controller: _searchCtrl,
                       hint: 'دوّر بعنوان المكان أو اسم المسؤول',
-                      filters: const ['الكل', 'مسند', 'مش مسند', 'عليه موقع', 'فيه مخدومين'],
-                      selected: _filter,
-                      onFilter: (f) => setState(() => _filter = f),
                       onChanged: (v) => setState(() => _q = v),
                     ),
                     Expanded(

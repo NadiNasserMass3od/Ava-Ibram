@@ -21,7 +21,6 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -29,22 +28,11 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     super.dispose();
   }
 
-  int _n(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
-
   List<Map<String, dynamic>> get _visible {
     final q = _q.trim();
     return _days.where((d) {
       final day = '${d['day'] ?? ''}'.split('T').first;
-      final hit = q.isEmpty || day.contains(q) || formatDate(day).contains(q);
-      if (!hit) return false;
-      switch (_filter) {
-        case 'فيه غياب':
-          return _n(d['absent']) > 0 || _n(d['excused']) > 0;
-        case 'كامل':
-          return _n(d['total']) > 0 && _n(d['present']) == _n(d['total']);
-        default:
-          return true;
-      }
+      return q.isEmpty || day.contains(q) || formatDate(day).contains(q);
     }).toList();
   }
 
@@ -121,9 +109,6 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                     SearchFilterBar(
                       controller: _searchCtrl,
                       hint: 'دوّر بالتاريخ — مثال 2026/12/15',
-                      filters: const ['الكل', 'فيه غياب', 'كامل'],
-                      selected: _filter,
-                      onFilter: (f) => setState(() => _filter = f),
                       onChanged: (v) => setState(() => _q = v),
                     ),
                     Expanded(

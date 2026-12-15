@@ -21,7 +21,6 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -31,26 +30,11 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
 
   List<AdminCampaign> get _visible {
     final q = _q.trim().toLowerCase();
-    final now = DateTime.now();
     return _rows.where((c) {
-      final hit = q.isEmpty ||
+      return q.isEmpty ||
           c.name.toLowerCase().contains(q) ||
           c.startsOn.contains(q) ||
           c.endsOn.contains(q);
-      if (!hit) return false;
-      switch (_filter) {
-        case 'مفتوحة':
-          return !c.closed;
-        case 'مقفولة':
-          return c.closed;
-        case 'منتهية':
-          final end = DateTime.tryParse(c.endsOn);
-          return end != null && end.isBefore(DateTime(now.year, now.month, now.day));
-        case 'خلصت':
-          return c.placesTotal > 0 && c.placesDone >= c.placesTotal;
-        default:
-          return true;
-      }
     }).toList();
   }
 
@@ -250,9 +234,6 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                     SearchFilterBar(
                       controller: _searchCtrl,
                       hint: 'دوّر باسم الافتقاد أو التاريخ',
-                      filters: const ['الكل', 'مفتوحة', 'مقفولة', 'منتهية', 'خلصت'],
-                      selected: _filter,
-                      onFilter: (f) => setState(() => _filter = f),
                       onChanged: (v) => setState(() => _q = v),
                     ),
                     Expanded(

@@ -69,7 +69,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.owner ? 'تقرير الخدمة' : 'تقرير الفرع'),
+        title: Text(widget.owner ? 'تقرير الخدمة' : (widget.embedded ? '' : 'تقرير الفرع')),
         automaticallyImplyLeading: !widget.embedded,
       ),
       body: _loading

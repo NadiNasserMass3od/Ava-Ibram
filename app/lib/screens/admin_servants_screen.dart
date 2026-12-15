@@ -22,7 +22,6 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -33,21 +32,10 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
   List<ServantRow> get _visible {
     final q = _q.trim().toLowerCase();
     return _rows.where((r) {
-      final hit = q.isEmpty ||
+      return q.isEmpty ||
           r.name.toLowerCase().contains(q) ||
           r.username.toLowerCase().contains(q) ||
           (r.phone ?? '').contains(q);
-      if (!hit) return false;
-      switch (_filter) {
-        case 'خدام':
-          return r.role == 'servant';
-        case 'أمناء':
-          return r.role == 'branch_admin' || r.role == 'service_admin';
-        case 'موقوف':
-          return !r.active;
-        default:
-          return true;
-      }
     }).toList();
   }
 
@@ -247,9 +235,6 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                     SearchFilterBar(
                       controller: _searchCtrl,
                       hint: 'دوّر بالاسم أو اليوزر أو التليفون',
-                      filters: const ['الكل', 'خدام', 'أمناء', 'موقوف'],
-                      selected: _filter,
-                      onFilter: (f) => setState(() => _filter = f),
                       onChanged: (v) => setState(() => _q = v),
                     ),
                     Expanded(

@@ -23,7 +23,6 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
   Object? _error;
   final _searchCtrl = TextEditingController();
   String _q = '';
-  String _filter = 'الكل';
 
   @override
   void dispose() {
@@ -34,18 +33,9 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
   List<AdminPlace> get _visible {
     final q = _q.trim().toLowerCase();
     return _places.where((p) {
-      final hit = q.isEmpty ||
+      return q.isEmpty ||
           p.address.toLowerCase().contains(q) ||
           p.servants.any((s) => s.name.toLowerCase().contains(q));
-      if (!hit) return false;
-      switch (_filter) {
-        case 'مسند':
-          return p.servants.isNotEmpty;
-        case 'مش مسند':
-          return p.servants.isEmpty;
-        default:
-          return true;
-      }
     }).toList();
   }
 
@@ -141,9 +131,6 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
         SearchFilterBar(
           controller: _searchCtrl,
           hint: 'دوّر بعنوان المكان أو اسم الخادم',
-          filters: const ['الكل', 'مسند', 'مش مسند'],
-          selected: _filter,
-          onFilter: (f) => setState(() => _filter = f),
           onChanged: (v) => setState(() => _q = v),
         ),
         Expanded(
@@ -155,15 +142,6 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         itemCount: visible.length + 1,
         itemBuilder: (context, i) {
-          if (i == 0) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
-              child: Text(
-                'مسؤول كل مكان بيفضل طول السنة. اضغط على المكان واختار المسؤولين عنه.',
-                style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
-              ),
-            );
-          }
           final p = visible[i - 1];
           final names = p.servants.map((s) => s.name).toList();
           return Card(
