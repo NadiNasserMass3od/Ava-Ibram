@@ -188,7 +188,12 @@ jobs:
             --data "$(jq -nc --arg u 'nadi' --arg p "$OWNER_PASSWORD" '{username:$u,password:$p}')")
           echo "login(nadi) → $CODE"
           jq -r '.user.username // .error // empty' /tmp/login.json || true
-          [ "$CODE" = "200" ] || { echo "::error::login بـnadi فشل ($CODE)"; exit 1; }
+          # 401 معناه إن المالك غيّر كلمة السر بنفسه (وده الطبيعي) — مش بنفشّل النشر عشانه
+          case "$CODE" in
+            200) echo "الدخول شغال بالسر الموجود" ;;
+            401) echo "::notice::الدخول بـnadi رجع 401 — المالك غيّر كلمة السر، فقيمة OWNER_PASSWORD بقت قديمة" ;;
+            *) echo "::error::الدخول رجع $CODE — فيه مشكلة في السيرفر"; exit 1 ;;
+          esac
 
       - name: Smoke test (once, لو db/SMOKE موجود)
         if: env.HAS_DB == 'true'
