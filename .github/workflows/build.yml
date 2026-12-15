@@ -216,7 +216,15 @@ jobs:
           TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
         run: |
           npm install
-          npx wrangler deploy
+          # كلاودفلير بيرجع أحيانًا خطأ 10013 (unknown error) وهو عطل مؤقت عندهم،
+          # فبنحاول ٣ مرات بفاصل قبل ما نفشل البيلد
+          n=1
+          until npx wrangler deploy; do
+            if [ "$n" -ge 3 ]; then echo "::error::wrangler deploy فشل ٣ مرات"; exit 1; fi
+            echo "محاولة $n فشلت — بنستنى ٢٠ ثانية ونجرب تاني"
+            n=$((n+1))
+            sleep 20
+          done
           CLEAN_DB="$(printf '%s' "$DATABASE_URL" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
           if [ -n "$CLEAN_DB" ]; then printf '%s' "$CLEAN_DB" | npx wrangler secret put DATABASE_URL; fi
           if [ -n "$TOKEN_SECRET" ]; then printf '%s' "$TOKEN_SECRET" | npx wrangler secret put TOKEN_SECRET; fi
