@@ -600,6 +600,26 @@ export async function ensureAttendanceDay(sql, { branchId, day, createdBy }) {
   return rows[0] ?? null;
 }
 
+// حذف يوم حضور بالكامل: الحالات + اليوم نفسه. أمين الفرع على فرعه بس.
+export async function deleteAttendanceDay(sql, { branchId, day }) {
+  const removed = await sql`
+    delete from attendance a
+     using servants s
+     where s.id = a.servant_id
+       and a.day = ${day}::date
+       and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+    returning a.servant_id
+  `;
+  const dayRow = await sql`
+    delete from attendance_days d
+     where d.day = ${day}::date
+       and (${branchId}::uuid is null or d.branch_id = ${branchId}::uuid)
+    returning d.day
+  `;
+  if (removed.length === 0 && dayRow.length === 0) return null;
+  return { rows: removed.length, day: dayRow.length > 0 };
+}
+
 export async function listAttendanceDays(sql, branchId) {
   return await sql`
     with days as (

@@ -73,6 +73,8 @@ class Api {
 
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) => _send('POST', path, body: body);
 
+  Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
+
   Future<Map<String, dynamic>> _send(String method, String path, {Map<String, dynamic>? body}) async {
     final uri = Uri.parse('${AppConfig.apiBase}$path');
     final headers = <String, String>{'Content-Type': 'application/json'};

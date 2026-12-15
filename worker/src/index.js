@@ -1011,6 +1011,45 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     return json({ day, rows: await repo.attendanceForDay(sql, { branchId, day }) }, 200, cors);
   }
 
+  // حفظ يوم كامل مرة واحدة: كل التعديلات اللي في الصفحة في طلب واحد
+  if (path === '/api/admin/attendance/bulk' && request.method === 'POST') {
+    const body = await readJson(request);
+    const day = body.day || todayInCairo(new Date());
+    const entries = Array.isArray(body.entries) ? body.entries : [];
+    if (!DATE_RE.test(String(day)) || entries.length === 0) return json({ error: 'bad_request' }, 400, cors);
+    if (entries.length > 200) return json({ error: 'too_many' }, 400, cors);
+
+    const saved = [];
+    for (const entry of entries) {
+      const servantId = entry && entry.servant_id;
+      const status = entry && entry.status;
+      if (!isUuid(servantId)) return json({ error: 'bad_request' }, 400, cors);
+      if (!['present', 'absent', 'excused'].includes(status)) return json({ error: 'bad_status' }, 400, cors);
+      const target = await repo.servantBranch(sql, servantId);
+      if (!target || (scope && target.branch_id !== scope)) return json({ error: 'not_found' }, 404, cors);
+      const branchForDay = scope || target.branch_id || null;
+      if (branchForDay) await repo.ensureAttendanceDay(sql, { branchId: branchForDay, day, createdBy: user.id });
+      const row = await repo.upsertAttendance(sql, {
+        servantId,
+        day,
+        status,
+        recordedBy: user.id,
+        note: entry && typeof entry.note === 'string' ? entry.note.trim().slice(0, 300) : null,
+      });
+      if (!row) return json({ error: 'server_error' }, 500, cors);
+      saved.push({ servant_id: row.servant_id, status: row.status });
+    }
+    return json({ day, saved }, 200, cors);
+  }
+
+  m = path.match(/^\/api\/admin\/attendance\/days\/(\d{4}-\d{2}-\d{2})$/);
+  if (m && request.method === 'DELETE') {
+    if (!DATE_RE.test(m[1])) return json({ error: 'bad_dates' }, 400, cors);
+    const deleted = await repo.deleteAttendanceDay(sql, { branchId: scope, day: m[1] });
+    if (!deleted) return json({ error: 'not_found' }, 404, cors);
+    return json({ day: m[1], deleted }, 200, cors);
+  }
+
   if (path === '/api/admin/attendance' && request.method === 'POST') {
     const body = await readJson(request);
     const servantId = body.servant_id;

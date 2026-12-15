@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'attendance_day_screen.dart';
 
 /// الحضور والغياب: قايمة أيام، كل يوم فيه إحصائياته، وتفتح اليوم تسجّل حالة كل خادم.
 class AdminAttendanceScreen extends StatefulWidget {
@@ -15,10 +16,7 @@ class AdminAttendanceScreen extends StatefulWidget {
 
 class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
   List<Map<String, dynamic>> _days = const [];
-  String? _openDay;
-  List<Map<String, dynamic>> _rows = const [];
   bool _loading = true;
-  bool _loadingDay = false;
   Object? _error;
 
   @override
@@ -52,25 +50,12 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     }
   }
 
+  /// يوم الحضور في صفحة كاملة — التعديلات بتتحفظ مرة واحدة
   Future<void> _openDayView(String day) async {
-    setState(() {
-      _openDay = day;
-      _loadingDay = true;
-      _rows = const [];
-    });
-    try {
-      final res = await widget.session.api.get('/api/admin/attendance?day=$day');
-      final list = (res['rows'] as List?) ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _rows = list.map((e) => (e as Map).cast<String, dynamic>()).toList();
-        _loadingDay = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingDay = false);
-      showError(context, e);
-    }
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => AttendanceDayScreen(session: widget.session, day: day),
+    ));
+    if (changed == true && mounted) await _loadDays();
   }
 
   Future<void> _addDay() async {
@@ -94,51 +79,8 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     }
   }
 
-  Future<void> _set(Map<String, dynamic> row, String status) async {
-    final day = _openDay;
-    if (day == null) return;
-    try {
-      await widget.session.api.post('/api/admin/attendance', {
-        'servant_id': row['servant_id'],
-        'day': day,
-        'status': status,
-      });
-      if (!mounted) return;
-      setState(() => row['status'] = status);
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
-
-  Color _color(String status) {
-    switch (status) {
-      case 'present':
-        return context.brandColor;
-      case 'absent':
-        return context.dangerColor;
-      case 'excused':
-        return context.warnColor;
-      default:
-        return context.faintText;
-    }
-  }
-
-  String _label(String status) {
-    switch (status) {
-      case 'present':
-        return 'حاضر';
-      case 'absent':
-        return 'غايب';
-      case 'excused':
-        return 'بإذن';
-      default:
-        return 'لسه';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_openDay != null) return _buildDay();
     return Scaffold(
       body: _loading
           ? Center(child: CircularProgressIndicator())
@@ -172,11 +114,15 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                                 leading: Icon(Icons.event, color: context.brandColor),
                                 title: Text(formatDate(day), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(
-                                  'حاضر ${d['present'] ?? 0} · غايب ${d['absent'] ?? 0} · بإذن ${d['excused'] ?? 0}'
+                                  'حاضر ${d['present'] ?? 0} · غايب ${d['absent'] ?? 0} · اعتذر ${d['excused'] ?? 0}'
                                   ' · من ${d['total'] ?? 0}',
                                   style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
-                                trailing: const Icon(Icons.chevron_left),
+                                trailing: TextButton.icon(
+                                  onPressed: () => _openDayView(day),
+                                  icon: const Icon(Icons.edit_outlined, size: 18),
+                                  label: const Text('تعديل'),
+                                ),
                                 onTap: () => _openDayView(day),
                               ),
                             );
@@ -191,86 +137,4 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     );
   }
 
-  Widget _buildDay() {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('حضور ${formatDate(_openDay!)}'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_forward),
-          onPressed: () {
-            setState(() => _openDay = null);
-            _loadDays();
-          },
-        ),
-      ),
-      body: _loadingDay
-          ? const Center(child: CircularProgressIndicator())
-          : _rows.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'مفيش خدام على الفرع لسه.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: context.mutedText),
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: _rows.length,
-                  itemBuilder: (context, i) {
-                    final r = _rows[i];
-                    final status = '${r['status'] ?? 'not_set'}';
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${r['name'] ?? ''}',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                                StatusTag(label: _label(status), color: _color(status)),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: () => _set(r, 'present'),
-                                    child: const Text('حاضر'),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: () => _set(r, 'absent'),
-                                    child: const Text('غايب'),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: () => _set(r, 'excused'),
-                                    child: const Text('بإذن'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-    );
-  }
 }
