@@ -104,6 +104,9 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                               _row('الكلية', _text('college')),
                               _row('السنة الدراسية', _text('study_year')),
                               _row('البلد', _text('town')),
+                              _row('الدولة', _text('country')),
+                              _row('أب الاعتراف', _text('father_of_confession')),
+                              _row('تاريخ الميلاد', _text('birth_date').split('T').first == '—' ? '—' : formatDate(_text('birth_date').split('T').first)),
                               _row('القرابة', _text('relation')),
                             ],
                           ),
@@ -195,6 +198,9 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     final year = TextEditingController(text: '${p['study_year'] ?? ''}');
     final town = TextEditingController(text: '${p['town'] ?? ''}');
     final relation = TextEditingController(text: '${p['relation'] ?? ''}');
+    final country = TextEditingController(text: '${p['country'] ?? ''}');
+    final confession = TextEditingController(text: '${p['father_of_confession'] ?? ''}');
+    final birth = TextEditingController(text: '${p['birth_date'] ?? ''}'.split('T').first);
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -208,7 +214,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               _field(college, 'الكلية'),
               _field(year, 'السنة الدراسية'),
               _field(town, 'البلد'),
+              _field(country, 'الدولة'),
+              _field(confession, 'أب الاعتراف'),
               _field(relation, 'القرابة'),
+              _field(birth, 'تاريخ الميلاد (سنة-شهر-يوم)'),
             ],
           ),
         ),
@@ -232,6 +241,9 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
         'study_year': year.text.trim(),
         'town': town.text.trim(),
         'relation': relation.text.trim(),
+        'country': country.text.trim(),
+        'father_of_confession': confession.text.trim(),
+        if (birth.text.trim().isNotEmpty) 'birth_date': birth.text.trim(),
       });
       if (!mounted) return;
       _changed = true;
