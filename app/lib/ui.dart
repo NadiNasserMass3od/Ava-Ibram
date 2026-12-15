@@ -528,11 +528,15 @@ class _HeaderStatTile extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpace.xxs),
-        Text(
-          stat.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppText.micro.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+        // اللافتة بتصغر بدل ما تتقطع لو الأرقام كتير في صف واحد
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            stat.label,
+            maxLines: 1,
+            style: AppText.micro.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+          ),
         ),
       ],
     );
