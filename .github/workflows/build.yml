@@ -165,6 +165,19 @@ jobs:
           npm install --silent
           node scripts/ensure-owner.mjs
 
+      - name: Verify owner login (بيطبع كود الحالة بس، من غير أي سر)
+        if: env.HAS_OWNER == 'true'
+        env:
+          OWNER_PASSWORD: ${{ secrets.OWNER_PASSWORD }}
+        run: |
+          CODE=$(curl -s -o /tmp/login.json -w '%{http_code}' -X POST \
+            "https://anba-abram-api.nadinasser04.workers.dev/api/login" \
+            -H 'content-type: application/json' \
+            --data "$(jq -nc --arg u 'nadi' --arg p "$OWNER_PASSWORD" '{username:$u,password:$p}')")
+          echo "login(nadi) → $CODE"
+          jq -r '.user.username // .error // empty' /tmp/login.json || true
+          [ "$CODE" = "200" ] || { echo "::error::login بـnadi فشل ($CODE)"; exit 1; }
+
       - name: Smoke test (once, لو db/SMOKE موجود)
         if: env.HAS_DB == 'true'
         working-directory: worker

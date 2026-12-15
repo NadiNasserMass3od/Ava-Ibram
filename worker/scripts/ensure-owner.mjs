@@ -6,7 +6,7 @@ import { cleanDatabaseUrl } from '../src/db.js';
 
 const url = cleanDatabaseUrl(process.env.DATABASE_URL);
 const password = process.env.OWNER_PASSWORD;
-const username = (process.env.OWNER_USERNAME || 'owner').trim().toLowerCase();
+const username = (process.env.OWNER_USERNAME || 'nadi').trim().toLowerCase();
 const name = (process.env.OWNER_NAME || 'نادي ناصر مسعود').trim();
 
 if (!url) {

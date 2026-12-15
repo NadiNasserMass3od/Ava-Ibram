@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/change_password_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/owner_home_screen.dart';
 import 'reminder.dart';
 import 'session.dart';
 import 'ui.dart';
@@ -49,6 +50,10 @@ class AnbaApp extends StatelessWidget {
           if (user == null) return LoginScreen(session: session);
           if (user.mustChangePassword) {
             return ChangePasswordScreen(session: session, forced: true);
+          }
+          // المالك ليه لوحته، والباقي على شاشات الخادم/الأمين
+          if (user.role == 'owner') {
+            return OwnerHomeScreen(key: ValueKey('owner-${user.id}'), session: session);
           }
           return HomeScreen(key: ValueKey('home-${user.id}'), session: session);
         },

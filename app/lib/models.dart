@@ -21,6 +21,8 @@ class User {
 
   String get roleLabel {
     switch (role) {
+      case 'owner':
+        return 'المالك';
       case 'service_admin':
         return 'أمين الخدمة';
       case 'branch_admin':
@@ -210,4 +212,78 @@ class PlaceDetail {
       visitsOpen: campaign['visits_open'] != false,
     );
   }
+}
+
+class BranchSummary {
+  BranchSummary({
+    required this.id,
+    required this.name,
+    this.responsibleName,
+    this.phone,
+    this.adminName,
+    this.adminUsername,
+    this.places = 0,
+    this.people = 0,
+    this.servants = 0,
+    this.campaigns = 0,
+    this.visits = 0,
+  });
+
+  final String id;
+  final String name;
+  final String? responsibleName;
+  final String? phone;
+  final String? adminName;
+  final String? adminUsername;
+  final int places;
+  final int people;
+  final int servants;
+  final int campaigns;
+  final int visits;
+
+  bool get hasAdmin => adminName != null && adminName!.isNotEmpty;
+
+  factory BranchSummary.fromJson(Map<String, dynamic> j) => BranchSummary(
+        id: '${j['id']}',
+        name: '${j['name'] ?? ''}',
+        responsibleName: j['responsible_name'] as String?,
+        phone: j['phone'] as String?,
+        adminName: j['admin_name'] as String?,
+        adminUsername: j['admin_username'] as String?,
+        places: _int(j['places']),
+        people: _int(j['people']),
+        servants: _int(j['servants']),
+        campaigns: _int(j['campaigns']),
+        visits: _int(j['visits']),
+      );
+}
+
+class OwnerOverview {
+  OwnerOverview({
+    this.branches = 0,
+    this.admins = 0,
+    this.servants = 0,
+    this.places = 0,
+    this.people = 0,
+    this.campaigns = 0,
+    this.visits = 0,
+  });
+
+  final int branches;
+  final int admins;
+  final int servants;
+  final int places;
+  final int people;
+  final int campaigns;
+  final int visits;
+
+  factory OwnerOverview.fromJson(Map<String, dynamic> j) => OwnerOverview(
+        branches: _int(j['branches']),
+        admins: _int(j['admins']),
+        servants: _int(j['servants']),
+        places: _int(j['places']),
+        people: _int(j['people']),
+        campaigns: _int(j['campaigns']),
+        visits: _int(j['visits']),
+      );
 }

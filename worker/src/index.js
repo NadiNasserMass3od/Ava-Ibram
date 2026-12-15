@@ -165,6 +165,18 @@ export async function handle(request, env, sql, now = new Date()) {
       return json({ branch }, 201, cors);
     }
 
+    m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admin\/disable$/);
+    if (m && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+      const branch = await repo.getBranch(sql, m[1]);
+      if (!branch) return json({ error: 'not_found' }, 404, cors);
+      const previous = await repo.activeBranchAdmin(sql, m[1]);
+      if (!previous) return json({ error: 'no_admin' }, 400, cors);
+      await repo.deactivateBranchAdmins(sql, m[1]);
+      return json({ disabled: { id: previous.id, name: previous.name } }, 200, cors);
+    }
+
     m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admin$/);
     if (m && request.method === 'POST') {
       if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
