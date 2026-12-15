@@ -46,6 +46,83 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
     _load();
   }
 
+  /// تعديل اسم المكان بس — مفيش أي حاجة تانية بتتغير
+  Future<void> _rename(AdminPlace place) async {
+    final ctrl = TextEditingController(text: place.address);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اسم المكان'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'الاسم'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            child: const Text('احفظ'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    try {
+      await widget.session.api.patch('/api/admin/places/${place.id}/name', {'address': name});
+      if (!mounted) return;
+      showInfo(context, 'اتحفظ الاسم');
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  /// حذف المكان نهائي: بنورّي الأول كل اللي هيتمسح معاه
+  Future<void> _delete(AdminPlace place) async {
+    Map<String, dynamic> preview;
+    try {
+      final res = await widget.session.api.get('/api/admin/places/${place.id}/delete-preview');
+      preview = (res['preview'] as Map?)?.cast<String, dynamic>() ?? const {};
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    final people = preview['people'] ?? place.people;
+    final visits = preview['visits'] ?? 0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف المكان نهائي؟'),
+        content: Text(
+          'هيتمسح «${place.address}» وكل اللي جواه: '
+          '$people مخدوم، $visits زيارة، والإسناد وكل بيانات المكان.\n\n'
+          'الحذف نهائي ومش هيرجع تاني.',
+          style: const TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('رجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('احذف نهائي'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.session.api.delete('/api/admin/places/${place.id}');
+      if (!mounted) return;
+      showInfo(context, 'المكان اتحذف');
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -223,7 +300,16 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                                   ].join(' · '),
                                   style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
-                                trailing: Icon(Icons.people_outline, size: 20, color: context.mutedText),
+                                trailing: PopupMenuButton<String>(
+                                  onSelected: (v) {
+                                    if (v == 'rename') _rename(p);
+                                    if (v == 'delete') _delete(p);
+                                  },
+                                  itemBuilder: (context) => const [
+                                    PopupMenuItem(value: 'rename', child: Text('تعديل الاسم')),
+                                    PopupMenuItem(value: 'delete', child: Text('حذف المكان')),
+                                  ],
+                                ),
                                 onTap: () => showInfo(
                                   context,
                                   'إضافة المخدومين بقت من الخادم المسؤول عن المكان',

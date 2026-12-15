@@ -477,6 +477,7 @@ export async function insertServant(sql, { branchId, name, role, username, passw
 export async function listBranchServants(sql, branchId, section = null) {
   return await sql`
     select id, name, username, role, phone, is_active, must_change_password, section,
+           college, study_year, country, father_of_confession, birth_date,
            (select count(*) from assignments a where a.servant_id = servants.id)::int as assignments
     from servants
     where (${branchId}::uuid is null or branch_id = ${branchId}::uuid)

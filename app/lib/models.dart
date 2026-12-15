@@ -368,6 +368,12 @@ class ServantRow {
     this.active = true,
     this.mustChange = false,
     this.assignments = 0,
+    this.section,
+    this.college,
+    this.studyYear,
+    this.country,
+    this.fatherOfConfession,
+    this.birthDate,
   });
 
   final String id;
@@ -378,6 +384,14 @@ class ServantRow {
   final bool active;
   final bool mustChange;
   final int assignments;
+  final String? section;
+  final String? college;
+  final String? studyYear;
+  final String? country;
+  final String? fatherOfConfession;
+  final String? birthDate;
+
+  String get sectionLabel => section == 'girls' ? 'بنات' : (section == 'boys' ? 'أولاد' : '');
 
   String get roleLabel {
     switch (role) {
@@ -400,6 +414,12 @@ class ServantRow {
         phone: j['phone'] as String?,
         active: j['is_active'] != false,
         mustChange: j['must_change_password'] == true,
+        section: j['section'] as String?,
+        college: j['college'] as String?,
+        studyYear: j['study_year'] as String?,
+        country: j['country'] as String?,
+        fatherOfConfession: j['father_of_confession'] as String?,
+        birthDate: (j['birth_date'] as String?)?.split('T').first,
         assignments: _int(j['assignments']),
       );
 }

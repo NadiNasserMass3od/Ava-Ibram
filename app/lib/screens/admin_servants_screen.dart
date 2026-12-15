@@ -5,6 +5,7 @@ import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'servant_detail_screen.dart';
 
 /// الخدام والحسابات: إضافة خادم بكلمة سر مؤقتة، تعطيل/تشغيل، تصفير كلمة السر
 class AdminServantsScreen extends StatefulWidget {
@@ -270,6 +271,9 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                                     r.active ? Icons.person_outline : Icons.person_off_outlined,
                                     color: r.active ? context.brandColor : context.faintText,
                                   ),
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => ServantDetailScreen(row: r)),
                                 ),
                                 title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(
