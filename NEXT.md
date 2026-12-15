@@ -19,8 +19,14 @@
 - api.dart: اتضاف patch()
 - لسه متأكدش بصريًا: الضغط على صف المخدوم مش بيتسجل في درايفر المتصفح (نفس مشكلة «السجل») — محتاج تجربة من الموبايل أو تحقق تاني
 
+## خلص (متدفعش لسه) — حقول المخدوم الجديدة
+- db/migrations/005_people_fields.sql + schema.sql: people.country, people.father_of_confession, people.birth_date, servants.birth_date
+- repo: personWithPlace/updatePerson/listPeople بيرجعوا الحقول، personUpdate في index.js بيقبلها (birth_date لازم yyyy-mm-dd وإلا 400)
+- متجرب لايف على dev-server: patch بالحقول الجديدة 200، تاريخ غلط 400، detail بيرجعهم
+
 ## اللي بعده
-1. UI تفاصيل المخدوم: دوس على صف المخدوم → شاشة تفاصيل (اسم/تليفون/كلية/سنة/بلد/قرابة/المكان + آخر الزيارات) + زرار تعديل (فورم) + حذف بتأكيد → api.patch/delete
+1. UI: إضافة البلد/أب الاعتراف/تاريخ الميلاد في فورم المخدوم (person_detail_screen) + توسيع المسافات في الفورم
+   وفورم إضافة مخدوم في place_screen: دوس على صف المخدوم → شاشة تفاصيل (اسم/تليفون/كلية/سنة/بلد/قرابة/المكان + آخر الزيارات) + زرار تعديل (فورم) + حذف بتأكيد → api.patch/delete
 2. البلد + أب الاعتراف: DB (people.country, people.father_of_confession) + API + الشاشات + توسيع المسافات في الفورم
 3. الأعياد: birth_date للمخدومين والخدام + شاشة «الأعياد» (نهارده) + إعدادات إشعار
 4. APK واحد بعد البنود دي

@@ -190,7 +190,7 @@ export async function placeForAdmin(sql, campaignId, placeId, branchId) {
 
 export async function listPeople(sql, placeId) {
   return await sql`
-    select id, name, phone, college, study_year, town
+    select id, name, phone, college, study_year, town, country, father_of_confession, birth_date
     from people
     where place_id = ${placeId}::uuid and is_active
     order by name
@@ -742,7 +742,8 @@ export async function lastLocationChange(sql, placeId) {
 
 export async function personWithPlace(sql, personId) {
   const rows = await sql`
-    select pe.id, pe.name, pe.phone, pe.college, pe.study_year, pe.town, pe.relation, pe.is_active,
+    select pe.id, pe.name, pe.phone, pe.college, pe.study_year, pe.town, pe.relation,
+           pe.country, pe.father_of_confession, pe.birth_date, pe.is_active,
            pe.place_id, p.branch_id, p.address, p.floor, p.apartment_no
     from people pe join places p on p.id = pe.place_id
     where pe.id = ${personId}::uuid and pe.is_active
@@ -763,7 +764,7 @@ export async function personVisits(sql, personId) {
   `;
 }
 
-export async function updatePerson(sql, { id, name, phone, college, studyYear, town, relation }) {
+export async function updatePerson(sql, { id, name, phone, college, studyYear, town, relation, country, fatherOfConfession, birthDate }) {
   const rows = await sql`
     update people set
       name = coalesce(${name}, name),
@@ -771,9 +772,12 @@ export async function updatePerson(sql, { id, name, phone, college, studyYear, t
       college = coalesce(${college}, college),
       study_year = coalesce(${studyYear}, study_year),
       town = coalesce(${town}, town),
-      relation = coalesce(${relation}, relation)
+      relation = coalesce(${relation}, relation),
+      country = coalesce(${country}, country),
+      father_of_confession = coalesce(${fatherOfConfession}, father_of_confession),
+      birth_date = coalesce(${birthDate}::date, birth_date)
     where id = ${id}::uuid and is_active
-    returning id, name, phone, college, study_year, town, relation
+    returning id, name, phone, college, study_year, town, relation, country, father_of_confession, birth_date
   `;
   return rows[0] ?? null;
 }

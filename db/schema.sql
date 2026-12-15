@@ -95,6 +95,9 @@ create table if not exists people (
   study_year text,
   town text,
   relation text,
+  country text,
+  father_of_confession text,
+  birth_date date,
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );

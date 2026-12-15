@@ -494,6 +494,9 @@ async function personDetail(sql, user, personId, cors) {
         study_year: person.study_year,
         town: person.town,
         relation: person.relation,
+        country: person.country,
+        father_of_confession: person.father_of_confession,
+        birth_date: person.birth_date,
         place_id: person.place_id,
         place_address: person.address,
         place_floor: person.floor,
@@ -523,6 +526,10 @@ async function personUpdate(request, sql, user, personId, cors) {
   const college = body.college === undefined ? null : cleanText(body.college, 120);
   const town = body.town === undefined ? null : cleanText(body.town, 120);
   const relation = body.relation === undefined ? null : cleanText(body.relation, 60);
+  const country = body.country === undefined ? null : cleanText(body.country, 60);
+  const fatherOfConfession = body.father_of_confession === undefined ? null : cleanText(body.father_of_confession, 120);
+  const birthRaw = body.birth_date === undefined || body.birth_date === null || body.birth_date === '' ? null : String(body.birth_date).slice(0, 10);
+  if (birthRaw && !/^\d{4}-\d{2}-\d{2}$/.test(birthRaw)) return json({ error: 'bad_birth_date' }, 400, cors);
   const studyYear = body.study_year === undefined || body.study_year === null || body.study_year === ''
     ? null
     : String(body.study_year).trim().slice(0, 30) || null;
@@ -535,6 +542,9 @@ async function personUpdate(request, sql, user, personId, cors) {
     studyYear,
     town,
     relation,
+    country,
+    fatherOfConfession,
+    birthDate: birthRaw,
   });
   if (!row) return json({ error: 'not_found' }, 404, cors);
   return json({ person: row }, 200, cors);
