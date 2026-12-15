@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../reminder.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'admin_home_screen.dart';
 import 'places_screen.dart';
@@ -113,41 +114,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      Text(
-                        'أهلاً ${user.name}',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      BrandHeader(
+                        title: 'أهلاً ${user.name}',
+                        subtitle: '${user.roleLabel} — ${user.branchName}',
+                        stats: user.isAdmin && _totals.isNotEmpty
+                            ? [
+                                HeaderStat('أماكن', '${_totals['places'] ?? 0}'),
+                                HeaderStat('خدام', '${_totals['servants'] ?? 0}'),
+                                HeaderStat('مخدومين', '${_totals['people'] ?? 0}'),
+                              ]
+                            : const [],
                       ),
-                      Text(
-                        user.isAdmin ? '${user.roleLabel} — ${user.branchName}' : '${user.roleLabel} — ${user.branchName}',
-                        style: TextStyle(color: context.mutedText, fontSize: 13),
-                      ),
-                      if (user.isAdmin && _totals.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                            child: Row(
-                              children: [
-                                _Stat(label: 'أماكن', value: '${_totals['places'] ?? 0}'),
-                                _Stat(label: 'خدام', value: '${_totals['servants'] ?? 0}'),
-                                _Stat(label: 'مخدومين', value: '${_totals['people'] ?? 0}'),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
                       Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         child: ListTile(
-                          leading: const Icon(Icons.home_work_outlined, color: kBrand),
+                          leading: Icon(Icons.home_work_outlined, color: context.brandColor),
                           title: Text(
                             user.isAdmin ? 'كل أماكن الفرع' : 'أماكني',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: const Text(
                             'الأماكن المسندة ليك طول السنة، وتقدر تسجّل زيارتك منها',
-                            style: TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: AppFontSize.caption),
                           ),
                           trailing: const Icon(Icons.chevron_left),
                           onTap: () async {
@@ -161,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (_campaigns.isEmpty)
                         Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.all(24),
                             child: Column(
                               children: [
                                 Icon(Icons.inbox_outlined, size: 36, color: context.faintText),
@@ -173,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? 'افتح افتقاد من شاشة الإدارة ووزّع الأماكن على الخدام.'
                                       : 'لما أمين الفرع يفتح افتقاد ويسندلك أماكن، هتلاقيها هنا.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: context.mutedText, fontSize: 13),
+                                  style: TextStyle(color: context.mutedText, fontSize: AppFontSize.body),
                                 ),
                               ],
                             ),
@@ -220,23 +208,27 @@ class _CampaignCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.campaign_outlined, color: kBrand),
-                const SizedBox(width: 8),
+                Icon(Icons.campaign_outlined, color: context.brandColor, size: AppIconSize.normal),
+                const SizedBox(width: AppSpace.s),
                 Expanded(
-                  child: Text(c.name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    c.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title,
+                  ),
                 ),
-                Chip(
-                  label: Text(c.ended ? 'خلص تاريخها' : 'مفتوحة', style: const TextStyle(fontSize: 11)),
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: (c.ended ? Colors.orange : kBrand).withValues(alpha: 0.12),
-                  side: BorderSide.none,
+                const SizedBox(width: AppSpace.s),
+                StatusTag(
+                  label: c.ended ? 'خلص تاريخها' : 'مفتوحة',
+                  color: c.ended ? context.warnColor : context.okColor,
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             Text(
               'من ${formatDate(c.startsOn)} لـ ${formatDate(c.endsOn)}',
-              style: TextStyle(color: context.mutedText, fontSize: 13),
+              style: TextStyle(color: context.mutedText, fontSize: AppFontSize.body),
             ),
             const SizedBox(height: 16),
             Row(
@@ -256,15 +248,18 @@ class _CampaignCard extends StatelessWidget {
                 backgroundColor: context.hairline,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'اتزار ${c.placesDone} من ${c.placesTotal} (${c.percent}٪)',
-              style: TextStyle(fontSize: 12, color: context.mutedText),
+              style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
             ),
-            const SizedBox(height: 12),
-            FilledButton.tonal(
-              onPressed: onOpen,
-              child: Text(isAdmin ? 'كل أماكن الفرع' : 'أماكني'),
+            const SizedBox(height: AppSpace.m),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: onOpen,
+                child: Text(isAdmin ? 'كل أماكن الفرع' : 'أماكني'),
+              ),
             ),
           ],
         ),
@@ -283,8 +278,17 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          Text(label, style: TextStyle(fontSize: 11, color: context.mutedText)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, maxLines: 1, style: AppText.numberSmall.copyWith(color: context.goldInkColor)),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: AppFontSize.micro, color: context.mutedText),
+          ),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'visit_screen.dart';
 
@@ -126,17 +127,17 @@ class _PlaceScreenState extends State<PlaceScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('الموقع القديم:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const Text('الموقع القديم:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
             Text(fmt(current['lat'], current['lon'], current['accuracy_m']),
-                style: TextStyle(fontSize: 12, color: ctx.mutedText)),
-            const SizedBox(height: 10),
-            const Text('الموقع الجديد:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                style: TextStyle(fontSize: AppFontSize.caption, color: ctx.mutedText)),
+            const SizedBox(height: 12),
+            const Text('الموقع الجديد:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
             Text(fmt(next['lat'], next['lon'], next['accuracy_m']),
-                style: TextStyle(fontSize: 12, color: ctx.mutedText)),
+                style: TextStyle(fontSize: AppFontSize.caption, color: ctx.mutedText)),
             const SizedBox(height: 12),
             Text(
               'لو أكدت، الجديد هو اللي هيتحفظ، والقديم هيفضل في سجل المكان وتقدر ترجع له.',
-              style: TextStyle(fontSize: 12, color: ctx.mutedText),
+              style: TextStyle(fontSize: AppFontSize.caption, color: ctx.mutedText),
             ),
           ],
         ),
@@ -376,31 +377,31 @@ class _PlaceScreenState extends State<PlaceScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.address, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   [
                     if (p.buildingNo != null && p.buildingNo!.isNotEmpty) 'عمارة ${p.buildingNo}',
                     if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
                     if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                   ].join(' — '),
-                  style: TextStyle(color: context.mutedText, fontSize: 13),
+                  style: TextStyle(color: context.mutedText, fontSize: AppFontSize.body),
                 ),
                 if (p.notes != null && p.notes!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text('ملاحظة: ${p.notes}', style: TextStyle(fontSize: 12, color: context.mutedText)),
+                  const SizedBox(height: 8),
+                  Text('ملاحظة: ${p.notes}', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText)),
                 ],
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Icon(p.hasLocation ? Icons.place : Icons.place_outlined,
-                        size: 18, color: p.hasLocation ? kBrand : Colors.black38),
-                    const SizedBox(width: 6),
+                        size: 18, color: p.hasLocation ? context.brandColor : context.faintText),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         p.hasLocation
                             ? 'الموقع محفوظ${p.accuracyM != null ? ' (دقة ${p.accuracyM!.toStringAsFixed(0)} م)' : ''}'
                             : 'الموقع لسه ماتحفظش',
-                        style: TextStyle(fontSize: 12, color: context.mutedText),
+                        style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                       ),
                     ),
                   ],
@@ -436,25 +437,25 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   ],
                 ),
                 if (!p.campaignOpen) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     p.campaignName.isEmpty
                         ? 'مفيش افتقاد مفتوح دلوقتي، فمش هينفع تسجّل زيارة. بيانات المكان بتتعدل عادي.'
                         : p.campaignEnded
                             ? 'الافتقاد خلص تاريخه، التسجيل مقفول. كلّم أمين الفرع لو محتاج يمددها.'
                             : 'الافتقاد اتقفل، التسجيل مقفول.',
-                    style: const TextStyle(fontSize: 12, color: Colors.orange),
+                    style: TextStyle(fontSize: AppFontSize.caption, color: context.warnColor),
                   ),
                 ],
                 if (p.companions != null && p.companions!.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text('معاك على المكان: ${p.companions}', style: TextStyle(fontSize: 12, color: context.mutedText)),
+                  const SizedBox(height: 12),
+                  Text('معاك على المكان: ${p.companions}', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText)),
                 ],
                 if (!p.isAssigned) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     p.servantName == null ? 'المكان ده مش مسند لحد.' : 'المسؤول عن المكان: ${p.servantName}.',
-                    style: TextStyle(fontSize: 12, color: context.mutedText),
+                    style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                   ),
                 ],
               ],
@@ -464,25 +465,25 @@ class _PlaceScreenState extends State<PlaceScreen> {
         const SizedBox(height: 12),
         if (p.lastVisit != null)
           Card(
-            color: kBrand.withValues(alpha: 0.06),
+            color: context.brandColor.withValues(alpha: 0.06),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'آخر زيارة: ${formatDateTime(p.lastVisit!.visitedAt)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body),
                   ),
                   if (p.lastVisit!.present.isNotEmpty)
                     Text(
                       'كان موجود: ${p.lastVisit!.present.join('، ')}',
-                      style: TextStyle(fontSize: 12, color: context.mutedText),
+                      style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                     ),
                   if (p.lastVisit!.notes != null && p.lastVisit!.notes!.isNotEmpty)
                     Text(
                       'ملاحظة: ${p.lastVisit!.notes}',
-                      style: TextStyle(fontSize: 12, color: context.mutedText),
+                      style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                     ),
                 ],
               ),
@@ -490,18 +491,18 @@ class _PlaceScreenState extends State<PlaceScreen> {
           ),
         if (_history.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Text('سجل تغييرات الموقع', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          const SizedBox(height: 6),
+          const Text('سجل تغييرات الموقع', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.subtitle)),
+          const SizedBox(height: 8),
           ..._history.take(5).map((h) {
             final who = '${h['changed_by_name'] ?? 'حد'}';
             final when = formatDateTime(h['changed_at'] as String?);
             final acc = h['accuracy_m'];
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(
                 '${h['restored'] == true ? 'رجوع' : 'تغيير'} — $who · $when'
                 '${acc is num ? ' · دقة ${acc.toStringAsFixed(0)} م' : ''}',
-                style: TextStyle(fontSize: 12, color: context.mutedText),
+                style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
               ),
             );
           }),
@@ -510,7 +511,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         Row(
           children: [
             const Expanded(
-              child: Text('المخدومين', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              child: Text('المخدومين', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title)),
             ),
             if (widget.session.user?.role == 'servant')
               TextButton.icon(
@@ -519,12 +520,12 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 label: const Text('إضافة مخدوم'),
               )
             else
-              Text('${p.people.length}', style: TextStyle(fontSize: 12, color: context.mutedText)),
+              Text('${p.people.length}', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText)),
           ],
         ),
         const SizedBox(height: 8),
         ...p.people.map((person) => Card(
-              margin: const EdgeInsets.only(bottom: 6),
+              margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 dense: true,
                 title: Text(person.name),

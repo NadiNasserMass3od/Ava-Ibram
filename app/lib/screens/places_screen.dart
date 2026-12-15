@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'place_screen.dart';
 
@@ -84,10 +85,10 @@ class _PlacesScreenState extends State<PlacesScreen> {
                             margin: EdgeInsets.zero,
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: p.done ? kBrand : Colors.black12,
+                                backgroundColor: p.done ? context.brandColor : context.hairline,
                                 child: Icon(
                                   p.done ? Icons.check : Icons.home_outlined,
-                                  color: p.done ? Colors.white : Colors.black45,
+                                  color: p.done ? Colors.white : context.mutedText,
                                   size: 20,
                                 ),
                               ),
@@ -99,13 +100,13 @@ class _PlacesScreenState extends State<PlacesScreen> {
                                   'المخدومين ${p.peopleCount}',
                                   if (widget.isAdmin && p.servantName != null) 'المسؤول: ${p.servantName}',
                                 ].join(' — '),
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: AppFontSize.caption),
                               ),
                               trailing: Text(
                                 p.done ? 'اتزار' : 'فاضل',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  color: p.done ? kBrand : Colors.orange.shade800,
+                                  fontSize: AppFontSize.caption,
+                                  color: p.done ? context.brandColor : context.warnColor,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),

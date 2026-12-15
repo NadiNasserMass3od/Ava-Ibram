@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../ui.dart';
 import '../session.dart';
 
 class CreateBranchScreen extends StatefulWidget {
@@ -90,14 +91,14 @@ class _CreateBranchScreenState extends State<CreateBranchScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text(_error!, style: TextStyle(color: context.dangerColor)),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy ? null : _submit,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             child: _busy
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 24, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('احفظ الفرع'),
           ),
         ],

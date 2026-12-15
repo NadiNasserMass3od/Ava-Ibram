@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -56,23 +57,45 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
-                      child: Image.asset('assets/icon.png', width: 104, height: 104),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+                    decoration: BoxDecoration(
+                      gradient: kBrandGradient,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppPalette.brand.withValues(alpha: 0.3),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'خدمة أنبا إبرام',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'دخول الخدام والأمناء',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.mutedText),
+                    child: Column(
+                      children: [
+                        const BrandLogo(size: 88),
+                        const SizedBox(height: AppSpace.m),
+                        const Text(
+                          'خدمة أنبا إبرام',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'PlexArabic',
+                            fontSize: AppFontSize.display,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.xs),
+                        Text(
+                          'دخول الخدام والأمناء',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'PlexArabic',
+                            fontSize: AppFontSize.caption,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 28),
                   TextField(
@@ -101,21 +124,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                    Text(_error!, style: TextStyle(color: context.dangerColor)),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   FilledButton(
                     onPressed: _busy ? null : _submit,
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                     child: _busy
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox(width: 24, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('دخول'),
                   ),
                   const SizedBox(height: 24),
                   Text(
                     'الحساب بيعمله أمين الفرع. لو نسيت كلمة السر، كلّمه يعملك واحدة مؤقتة.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: context.faintText),
+                    style: TextStyle(fontSize: AppFontSize.caption, color: context.faintText),
                   ),
                 ],
               ),

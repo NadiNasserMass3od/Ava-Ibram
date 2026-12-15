@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'set_admin_screen.dart';
 
@@ -123,7 +124,7 @@ class _BranchAdminsScreenState extends State<BranchAdminsScreen> {
                                 subtitle: Text(
                                   '${a['username'] ?? ''}'
                                   '${a['must_change_password'] == true ? ' · لسه مغيرش كلمة السر' : ''}',
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
                                 trailing: IconButton(
                                   tooltip: 'شيل المسؤول',

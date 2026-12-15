@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// سجل الزيارات: كل الزيارات اللي اتسجلت على الفرع، الأحدث الأول
@@ -95,22 +96,22 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                         ),
                                         Text(
                                           formatDateTime(v['visited_at'] as String?),
-                                          style: TextStyle(fontSize: 11, color: context.mutedText),
+                                          style: TextStyle(fontSize: AppFontSize.micro, color: context.mutedText),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'الخادم: ${v['servant_name'] ?? ''} · الافتقاد: ${v['campaign_name'] ?? ''}',
-                                      style: TextStyle(fontSize: 12, color: context.mutedText),
+                                      style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                                     ),
                                     if (present.isNotEmpty) ...[
                                       const SizedBox(height: 4),
-                                      Text('اللي كانوا موجودين: ${present.join('، ')}', style: const TextStyle(fontSize: 12)),
+                                      Text('اللي كانوا موجودين: ${present.join('، ')}', style: const TextStyle(fontSize: AppFontSize.caption)),
                                     ],
                                     if (((v['notes'] as String?) ?? '').isNotEmpty) ...[
                                       const SizedBox(height: 4),
-                                      Text('ملاحظات: ${v['notes']}', style: const TextStyle(fontSize: 12)),
+                                      Text('ملاحظات: ${v['notes']}', style: const TextStyle(fontSize: AppFontSize.caption)),
                                     ],
                                   ],
                                 ),

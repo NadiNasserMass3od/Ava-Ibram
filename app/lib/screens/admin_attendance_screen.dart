@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// الحضور والغياب: قايمة أيام، كل يوم فيه إحصائياته، وتفتح اليوم تسجّل حالة كل خادم.
@@ -112,13 +113,13 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
   Color _color(String status) {
     switch (status) {
       case 'present':
-        return kBrand;
+        return context.brandColor;
       case 'absent':
-        return Colors.red;
+        return context.dangerColor;
       case 'excused':
-        return Colors.orange;
+        return context.warnColor;
       default:
-        return Colors.grey;
+        return context.faintText;
     }
   }
 
@@ -168,12 +169,12 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
-                                leading: const Icon(Icons.event, color: kBrand),
+                                leading: Icon(Icons.event, color: context.brandColor),
                                 title: Text(formatDate(day), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(
                                   'حاضر ${d['present'] ?? 0} · غايب ${d['absent'] ?? 0} · بإذن ${d['excused'] ?? 0}'
                                   ' · من ${d['total'] ?? 0}',
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
                                 trailing: const Icon(Icons.chevron_left),
                                 onTap: () => _openDayView(day),
@@ -236,15 +237,10 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                                     style: const TextStyle(fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                Chip(
-                                  label: Text(_label(status), style: const TextStyle(fontSize: 11)),
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: _color(status).withValues(alpha: 0.12),
-                                  side: BorderSide.none,
-                                ),
+                                StatusTag(label: _label(status), color: _color(status)),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Row(
                               children: [
                                 Expanded(
@@ -253,14 +249,14 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                                     child: const Text('حاضر'),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: OutlinedButton(
                                     onPressed: () => _set(r, 'absent'),
                                     child: const Text('غايب'),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: OutlinedButton(
                                     onPressed: () => _set(r, 'excused'),

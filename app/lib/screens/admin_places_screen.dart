@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// الأماكن والمخدومين: ضيف مكان (عنوان/دور/شقة/ملاحظات) وضيف المخدومين اللي فيه
@@ -116,7 +117,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                   if (err != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                      child: Text(err!, style: TextStyle(color: context.dangerColor, fontSize: AppFontSize.body)),
                     ),
                 ],
               ),
@@ -129,7 +130,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
               FilledButton(
                 onPressed: busy ? null : submit,
                 child: busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 16, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Text('أضف'),
               ),
             ],
@@ -179,7 +180,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
-                                leading: const Icon(Icons.home_outlined, color: kBrand),
+                                leading: Icon(Icons.home_outlined, color: context.brandColor),
                                 title: Text(p.address, style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(
                                   [
@@ -188,7 +189,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                                     'المخدومين ${p.people}',
                                     if (p.hasLocation) 'عليه موقع',
                                   ].join(' · '),
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
                                 trailing: Icon(Icons.people_outline, size: 20, color: context.mutedText),
                                 onTap: () => showInfo(

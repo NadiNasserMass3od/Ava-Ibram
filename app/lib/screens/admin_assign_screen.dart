@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// الإسناد السنوي: كل مكان ليه خادم أو أكتر، وده بيفضل طول السنة.
@@ -116,7 +117,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
               padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
               child: Text(
                 'مسؤول كل مكان بيفضل طول السنة. اضغط على المكان واختار المسؤولين عنه.',
-                style: TextStyle(fontSize: 12, color: context.mutedText),
+                style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
               ),
             );
           }
@@ -127,7 +128,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
             child: ListTile(
               leading: Icon(
                 names.isEmpty ? Icons.person_off_outlined : Icons.people_outline,
-                color: names.isEmpty ? Colors.black38 : kBrand,
+                color: names.isEmpty ? context.faintText : context.brandColor,
               ),
               title: Text(p.address, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(
@@ -136,7 +137,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
                   names.isEmpty ? 'مفيش مسؤول' : 'المسؤول: ${names.join('، ')}',
                   'المخدومين ${p.people}',
                 ].join(' · '),
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: AppFontSize.caption),
               ),
               trailing: const Icon(Icons.edit_outlined, size: 20),
               onTap: () => _edit(p),
@@ -180,7 +181,7 @@ class _ServantPickerState extends State<_ServantPicker> {
                     CheckboxListTile(
                       value: _chosen.contains(s.id),
                       title: Text(s.name),
-                      subtitle: Text(s.roleLabel, style: const TextStyle(fontSize: 12)),
+                      subtitle: Text(s.roleLabel, style: const TextStyle(fontSize: AppFontSize.caption)),
                       onChanged: (v) {
                         setState(() {
                           if (v == true) {

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'theme.dart';
 
-const Color kBrand = Color(0xFF1F5F5B);
+/// نفس لون الخدمة، بيتغيّر مع الثيم
+const Color kBrand = AppPalette.brand;
 
 String formatDate(String iso) {
   if (iso.isEmpty) return '';
@@ -30,8 +32,36 @@ void showInfo(BuildContext context, String text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
+/// تحميل: شكل واحد في كل الشاشات
+class LoadingView extends StatelessWidget {
+  const LoadingView({super.key, this.message});
+
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.6)),
+            if (message != null) ...[
+              const SizedBox(height: AppSpace.m),
+              Text(message!, style: AppText.caption.copyWith(color: context.mutedText)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// خطأ: شكل واحد في كل الشاشات
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.error, required this.onRetry});
+
   final Object error;
   final VoidCallback onRetry;
 
@@ -41,17 +71,185 @@ class ErrorView extends StatelessWidget {
     final text = e is ApiException ? e.message : 'حصلت مشكلة، جرّب تاني';
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpace.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off, size: 40),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
+            Icon(Icons.cloud_off_outlined, size: AppIconSize.hero, color: context.faintText),
+            const SizedBox(height: AppSpace.m),
+            Text(text, textAlign: TextAlign.center, style: AppText.body),
+            const SizedBox(height: AppSpace.l),
             FilledButton(onPressed: onRetry, child: const Text('جرّب تاني')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// فاضي: شكل واحد في كل الشاشات
+class EmptyView extends StatelessWidget {
+  const EmptyView({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.hint,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? hint;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(color: context.softBrand, shape: BoxShape.circle),
+              child: Icon(icon, size: AppIconSize.hero, color: context.brandColor),
+            ),
+            const SizedBox(height: AppSpace.m),
+            Text(title, textAlign: TextAlign.center, style: AppText.title),
+            if (hint != null) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(hint!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: context.mutedText)),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: AppSpace.l),
+              action!,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// كارت واحد الشكل في كل الشاشات
+class AppCard extends StatelessWidget {
+  const AppCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(AppSpace.l),
+    this.margin = const EdgeInsets.only(bottom: AppSpace.s),
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final EdgeInsets margin;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(padding: padding, child: child);
+    return Card(
+      margin: margin,
+      child: onTap == null
+          ? content
+          : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.card), child: content),
+    );
+  }
+}
+
+/// عنوان قسم
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.s, top: AppSpace.xs),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: AppText.title)),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
+/// رقم كبير مع ليبل — نفس الشكل في كل الشاشات
+class StatTile extends StatelessWidget {
+  const StatTile({super.key, required this.label, required this.value, this.icon, this.compact = false});
+
+  final String label;
+  final String value;
+  final IconData? icon;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.s,
+        vertical: compact ? AppSpace.s : AppSpace.m,
+      ),
+      decoration: BoxDecoration(
+        color: context.softBrand,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: AppIconSize.inline, color: context.brandColor),
+            const SizedBox(height: AppSpace.xxs),
+          ],
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: compact
+                ? AppText.numberSmall.copyWith(color: context.goldInkColor)
+                : AppText.number.copyWith(color: context.goldInkColor),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppText.micro.copyWith(color: context.mutedText),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// تاج حالة (مفتوحة / خلصت / حاضر / غايب)
+class StatusTag extends StatelessWidget {
+  const StatusTag({super.key, required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppText.micro.copyWith(color: color),
       ),
     );
   }
@@ -72,16 +270,16 @@ Future<void> showTempPassword(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('الحساب: $accountLabel'),
-          const SizedBox(height: 8),
+          Text('الحساب: $accountLabel', style: AppText.body),
+          const SizedBox(height: AppSpace.s),
           SelectableText(
             password,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 2),
+            style: AppText.number.copyWith(letterSpacing: 2),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.m),
           Text(
             'دي بتظهر مرة واحدة بس. ابعتها للخادم، وأول دخول هيفرض عليه يغيرها.',
-            style: TextStyle(fontSize: 12, color: context.mutedText),
+            style: AppText.caption.copyWith(color: context.mutedText),
           ),
         ],
       ),
@@ -106,4 +304,185 @@ extension AppThemeColors on BuildContext {
   Color get faintText => Theme.of(this).colorScheme.outline;
   Color get hairline => Theme.of(this).colorScheme.outlineVariant;
   Color get brandColor => Theme.of(this).colorScheme.primary;
+  Color get dangerColor => Theme.of(this).colorScheme.error;
+  Color get warnColor => Theme.of(this).brightness == Brightness.dark ? AppPalette.warningDark : AppPalette.warning;
+  Color get okColor => Theme.of(this).brightness == Brightness.dark ? AppPalette.successDark : AppPalette.success;
+  Color get goldInkColor => Theme.of(this).brightness == Brightness.dark ? AppPalette.gold : AppPalette.goldInk;
+  Color get softBrand => Theme.of(this).colorScheme.primary.withValues(alpha: 0.10);
+  Color get softSurface => Theme.of(this).colorScheme.surface;
+}
+
+
+/// شعار الخدمة. الصورة هي الشعار المعتمد، وتحتها علامة مرسومة
+/// بتفضل باينة لو الصورة مش بترسم في المتصفح.
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, this.size = 84, this.onDark = true});
+
+  final double size;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: kBrandGradient,
+        border: Border.all(color: AppPalette.gold, width: size > 60 ? 3 : 2),
+      ),
+      child: Icon(
+        Icons.church_outlined,
+        size: size * 0.46,
+        color: onDark ? Colors.white : AppPalette.brand,
+      ),
+    );
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          mark,
+          ClipOval(
+            child: Image.asset(
+              'assets/icon.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// رقم في الهيدر: ذهبي كبير فوق الأخضر الغامق
+class HeaderStat {
+  const HeaderStat(this.label, this.value);
+  final String label;
+  final String value;
+}
+
+/// الهيدر الأخضر الغامق المتدرّج: عنوان الشاشة وأرقامها
+class BrandHeader extends StatelessWidget {
+  const BrandHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.stats = const [],
+    this.leading,
+    this.margin = const EdgeInsets.only(bottom: AppSpace.l),
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<HeaderStat> stats;
+  final Widget? leading;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: kBrandGradient,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        boxShadow: [
+          BoxShadow(color: AppPalette.brand.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: AppSpace.m)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'PlexArabic',
+                        fontSize: AppFontSize.title,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'PlexArabic',
+                          fontSize: AppFontSize.caption,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (stats.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.l),
+            Row(
+              children: [
+                for (var i = 0; i < stats.length; i++) ...[
+                  if (i > 0)
+                    Container(
+                      width: 1,
+                      height: 34,
+                      margin: const EdgeInsets.symmetric(horizontal: AppSpace.m),
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  Expanded(child: _HeaderStatTile(stat: stats[i])),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderStatTile extends StatelessWidget {
+  const _HeaderStatTile({required this.stat});
+
+  final HeaderStat stat;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            stat.value,
+            maxLines: 1,
+            style: AppText.number.copyWith(color: AppPalette.gold),
+          ),
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          stat.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.micro.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+        ),
+      ],
+    );
+  }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// إضافة مسؤول للفرع. كلمة السر المؤقتة بتظهر مرة واحدة بس.
@@ -72,12 +73,12 @@ class _SetAdminScreenState extends State<SetAdminScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(widget.branch.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          Text(widget.branch.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title)),
           Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
               'الفرع ممكن يكون ليه أكتر من مسؤول، وكل واحد بيدخل بحسابه.',
-              style: TextStyle(fontSize: 12, color: context.mutedText),
+              style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
             ),
           ),
           const SizedBox(height: 16),
@@ -106,14 +107,14 @@ class _SetAdminScreenState extends State<SetAdminScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text(_error!, style: TextStyle(color: context.dangerColor)),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy ? null : _submit,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             child: _busy
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 24, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('أضف المسؤول'),
           ),
         ],

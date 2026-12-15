@@ -118,13 +118,13 @@ class _VisitScreenState extends State<VisitScreen> {
               border: OutlineInputBorder(),
             ),
           ),
-          if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
+          if (_error != null) Text(_error!, style: TextStyle(color: context.dangerColor)),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _busy ? null : _submit,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             child: _busy
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 24, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('احفظ الزيارة'),
           ),
         ],

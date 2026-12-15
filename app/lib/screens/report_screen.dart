@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// تقرير الفرع: الأماكن، عدد المخدومين في كل مكان، إجمالي الناس، الخدام، والمسؤولين.
@@ -67,13 +68,13 @@ class _ReportScreenState extends State<ReportScreen> {
                     children: [
                       if (widget.owner)
                         Card(
-                          color: kBrand.withValues(alpha: 0.08),
+                          color: context.brandColor.withValues(alpha: 0.08),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
                             child: Column(
                               children: [
                                 const Text('إجمالي الخدمة', style: TextStyle(fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 12),
                                 Row(
                                   children: [
                                     _Stat(label: 'فروع', value: _n(_totals['branches'])),
@@ -81,7 +82,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                     _Stat(label: 'مخدومين', value: _n(_totals['people'])),
                                   ],
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 12),
                                 Row(
                                   children: [
                                     _Stat(label: 'خدام', value: _n(_totals['servants'])),
@@ -123,23 +124,23 @@ class _BranchReport extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Icon(Icons.church_outlined, color: kBrand),
+                Icon(Icons.church_outlined, color: context.brandColor),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     '${branch['branch_name'] ?? ''}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               children: [
                 _Stat(label: 'أماكن', value: n(branch['places'])),
@@ -149,14 +150,14 @@ class _BranchReport extends StatelessWidget {
               ],
             ),
             const Divider(height: 22),
-            const Text('المخدومين في كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
+            const Text('المخدومين في كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
+            const SizedBox(height: 8),
             if (places.isEmpty)
-              Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: 12, color: context.mutedText))
+              Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText))
             else
               for (final p in places)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
                       Expanded(
@@ -165,12 +166,12 @@ class _BranchReport extends StatelessWidget {
                             '${p['address'] ?? ''}',
                             if ((p['apartment_no'] as String?)?.isNotEmpty == true) 'شقة ${p['apartment_no']}',
                           ].join(' — '),
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: AppFontSize.caption),
                         ),
                       ),
                       Text(
                         '${n(p['people'])}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontSize: AppFontSize.caption, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -192,8 +193,17 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(label, style: TextStyle(fontSize: 11, color: context.mutedText)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('$value', maxLines: 1, style: AppText.numberSmall.copyWith(color: context.goldInkColor)),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: AppFontSize.micro, color: context.mutedText),
+          ),
         ],
       ),
     );

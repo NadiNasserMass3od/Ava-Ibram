@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// الخدام والحسابات: إضافة خادم بكلمة سر مؤقتة، تعطيل/تشغيل، تصفير كلمة السر
@@ -112,7 +113,7 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                 if (err != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                    child: Text(err!, style: TextStyle(color: context.dangerColor, fontSize: AppFontSize.body)),
                   ),
               ],
             ),
@@ -124,7 +125,7 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
               FilledButton(
                 onPressed: busy ? null : submit,
                 child: busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 16, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Text('أضف'),
               ),
             ],
@@ -231,13 +232,13 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                           itemBuilder: (context, i) {
                             final r = _rows[i];
                             return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
+                              margin: const EdgeInsets.only(bottom: 12),
                               child: ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: (r.active ? kBrand : Colors.grey).withValues(alpha: 0.15),
+                                  backgroundColor: (r.active ? context.brandColor : context.faintText).withValues(alpha: 0.15),
                                   child: Icon(
                                     r.active ? Icons.person_outline : Icons.person_off_outlined,
-                                    color: r.active ? kBrand : Colors.grey,
+                                    color: r.active ? context.brandColor : context.faintText,
                                   ),
                                 ),
                                 title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -246,7 +247,7 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
                                   '${r.phone != null && r.phone!.isNotEmpty ? ' · ${r.phone}' : ''}'
                                   '${r.active ? '' : ' · متعطّل'}'
                                   '${r.mustChange ? ' · لسه مغيرش كلمة السر' : ''}',
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),
                                 trailing: PopupMenuButton<String>(
                                   onSelected: (v) {

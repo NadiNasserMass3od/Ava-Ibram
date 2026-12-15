@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// الافتقادات: فتح افتقاد بتاريخ فتح وقفل، مدّ التاريخ، قفل الافتقاد
@@ -137,7 +138,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                   if (err != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(err!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                      child: Text(err!, style: TextStyle(color: context.dangerColor, fontSize: AppFontSize.body)),
                     ),
                 ],
               ),
@@ -150,7 +151,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
               FilledButton(
                 onPressed: busy ? null : submit,
                 child: busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 16, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Text('افتح الافتقاد'),
               ),
             ],
@@ -234,7 +235,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: Padding(
-                                padding: const EdgeInsets.all(14),
+                                padding: const EdgeInsets.all(16),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
@@ -243,31 +244,26 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                                         Expanded(
                                           child: Text(
                                             c.name,
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title),
                                           ),
                                         ),
-                                        Chip(
-                                          label: Text(
-                                            c.closed ? 'مقفولة' : 'مفتوحة',
-                                            style: const TextStyle(fontSize: 11),
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          backgroundColor: (c.closed ? Colors.orange : kBrand).withValues(alpha: 0.12),
-                                          side: BorderSide.none,
+                                        StatusTag(
+                                          label: c.closed ? 'مقفولة' : 'مفتوحة',
+                                          color: c.closed ? context.warnColor : context.okColor,
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'من ${formatDate(c.startsOn)} لـ ${formatDate(c.endsOn)}',
-                                      style: TextStyle(fontSize: 12, color: context.mutedText),
+                                      style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                                     ),
-                                    const SizedBox(height: 10),
+                                    const SizedBox(height: 12),
                                     Text(
                                       'أماكن ${c.placesTotal} · اتزارت ${c.placesDone} (${c.percent}٪) · خدام ${c.servantsCount}',
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(fontSize: AppFontSize.caption),
                                     ),
-                                    const SizedBox(height: 6),
+                                    const SizedBox(height: 8),
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
                                       child: LinearProgressIndicator(

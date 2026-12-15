@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'admin_assign_screen.dart';
 import 'admin_attendance_screen.dart';
@@ -33,6 +34,24 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   ];
 
   int _index = 0;
+  Map<String, dynamic> _totals = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTotals();
+  }
+
+  /// أرقام الفرع في الهيدر — لو الخدمة رجّعت خطأ، الهيدر بيفضل من غير أرقام
+  Future<void> _loadTotals() async {
+    try {
+      final res = await widget.session.api.get('/api/admin/report');
+      final totals = (res['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+      if (mounted) setState(() => _totals = totals);
+    } catch (_) {
+      // مفيش أرقام، الشاشة شغالة عادي
+    }
+  }
 
   Widget _body() {
     switch (_index) {
@@ -73,6 +92,21 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       body: Column(
         children: [
           Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: BrandHeader(
+              title: 'أهلاً ${user.name}',
+              subtitle: '$branch — أمين الفرع',
+              margin: EdgeInsets.zero,
+              stats: _totals.isEmpty
+                  ? const []
+                  : [
+                      HeaderStat('أماكن', '${_totals['places'] ?? 0}'),
+                      HeaderStat('خدام', '${_totals['servants'] ?? 0}'),
+                      HeaderStat('مخدومين', '${_totals['people'] ?? 0}'),
+                    ],
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Wrap(
               spacing: 8,
@@ -85,7 +119,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     onSelected: (_) => setState(() => _index = i),
                     showCheckmark: false,
                     labelStyle: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppFontSize.body,
                       fontWeight: _index == i ? FontWeight.bold : FontWeight.normal,
                       color: _index == i ? context.scheme.onPrimary : context.scheme.onSurface,
                     ),

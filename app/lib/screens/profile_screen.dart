@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../reminder.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'change_password_screen.dart';
 
@@ -179,15 +180,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 12),
           Card(
             child: Padding(
-              padding: EdgeInsets.all(14),
+              padding: EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('تثبيت التطبيق على الآيفون', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  SizedBox(height: 6),
+                  Text('تثبيت التطبيق على الآيفون', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.subtitle)),
+                  SizedBox(height: 8),
                   Text(
                     'افتح الموقع في Safari، اضغط زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».',
-                    style: TextStyle(fontSize: 12, color: context.mutedText),
+                    style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                   ),
                 ],
               ),

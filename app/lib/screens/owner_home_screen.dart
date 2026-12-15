@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'branch_admins_screen.dart';
 import 'create_branch_screen.dart';
@@ -101,29 +102,20 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                     children: [
-                      Text(
-                        'أهلاً ${widget.session.user!.name}',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      BrandHeader(
+                        title: 'أهلاً ${widget.session.user!.name}',
+                        subtitle: 'لوحة المالك',
+                        stats: [
+                          HeaderStat('فروع', '${_overview.branches}'),
+                          HeaderStat('أماكن', '${_overview.places}'),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                          child: Row(
-                            children: [
-                              _Stat(label: 'فروع', value: _overview.branches),
-                              _Stat(label: 'أماكن', value: _overview.places),
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 16),
                       Text('الفروع', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                       SizedBox(height: 8),
                       if (_branches.isEmpty)
                         Card(
                           child: Padding(
-                            padding: EdgeInsets.all(20),
+                            padding: EdgeInsets.all(24),
                             child: Column(
                               children: [
                                 Icon(Icons.account_tree_outlined, size: 36, color: context.faintText),
@@ -133,7 +125,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                                 Text(
                                   'ابدأ بزرار «فرع جديد»، وبعدها عيّن مسؤول للفرع.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 13, color: context.mutedText),
+                                  style: TextStyle(fontSize: AppFontSize.body, color: context.mutedText),
                                 ),
                               ],
                             ),
@@ -143,24 +135,6 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                         ..._branches.map((b) => _BranchCard(branch: b, onAdmins: () => _openAdmins(b))),
                     ],
                   ),
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          Text(label, style: TextStyle(fontSize: 11, color: context.mutedText)),
-        ],
       ),
     );
   }
@@ -176,16 +150,16 @@ class _BranchCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Icon(Icons.church_outlined, color: kBrand),
+                Icon(Icons.church_outlined, color: context.brandColor),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(branch.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  child: Text(branch.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title)),
                 ),
               ],
             ),
@@ -194,32 +168,32 @@ class _BranchCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   'المسؤول عن الفرع: ${branch.responsibleName}',
-                  style: TextStyle(fontSize: 12, color: context.mutedText),
+                  style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                 ),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: kBrand.withValues(alpha: 0.07),
+                color: context.brandColor.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.people_outline, size: 18, color: kBrand),
+                  Icon(Icons.people_outline, size: 18, color: context.brandColor),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       branch.adminsCount == 0
                           ? 'مفيش مسؤول على الفرع'
                           : 'المسؤولين (${branch.adminsCount}): ${branch.adminNames ?? ''}',
-                      style: const TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: AppFontSize.caption),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               children: [
                 _MiniStat(label: 'أماكن', value: branch.places),
@@ -251,8 +225,8 @@ class _MiniStat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          Text(label, style: TextStyle(fontSize: 10, color: context.mutedText)),
+          Text('$value', style: const TextStyle(fontSize: AppFontSize.title, fontWeight: FontWeight.bold)),
+          Text(label, style: TextStyle(fontSize: AppFontSize.micro, color: context.mutedText)),
         ],
       ),
     );
