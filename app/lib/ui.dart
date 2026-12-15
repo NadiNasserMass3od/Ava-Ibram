@@ -168,6 +168,75 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// أماكن قسم واحد (أولاد أو بنات) في شاشات التقرير:
+/// كل مكان تحت قسمه، عشان نفس اسم المكان ميتلخبطش بين الأولاد والبنات.
+class SectionPlacesCard extends StatelessWidget {
+  const SectionPlacesCard({super.key, required this.label, required this.girls, required this.places});
+
+  final String label;
+  final bool girls;
+  final List<Map<String, dynamic>> places;
+
+  int _n(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+
+  String _place(dynamic p) {
+    final m = (p as Map).cast<String, dynamic>();
+    final flat = '${m['address'] ?? ''}';
+    final apt = (m['apartment_no'] as String?) ?? '';
+    return apt.isEmpty ? flat : '$flat — شقة $apt';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = girls ? context.goldInkColor : context.brandColor;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: tint.withValues(alpha: 0.15),
+                  child: Icon(girls ? Icons.female_outlined : Icons.male_outlined, size: 16, color: tint),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title)),
+                ),
+                Text('${places.length} مكان', style: TextStyle(fontSize: AppFontSize.micro, color: context.mutedText)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (places.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('مفيش أماكن في القسم ده.', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText)),
+              )
+            else
+              for (var i = 0; i < places.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: context.hairline),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(_place(places[i]), style: const TextStyle(fontSize: AppFontSize.caption))),
+                      const SizedBox(width: 8),
+                      Text('${_n(places[i]['people'])}', style: const TextStyle(fontSize: AppFontSize.caption, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// رقم كبير مع ليبل — نفس الشكل في كل الشاشات
 class StatTile extends StatelessWidget {
   const StatTile({super.key, required this.label, required this.value, this.icon, this.compact = false});

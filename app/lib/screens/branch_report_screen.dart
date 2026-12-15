@@ -73,50 +73,15 @@ class BranchReportScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(4, 0, 4, 6),
             child: Text('المخدومين في كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title)),
           ),
-          if (places.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'مفيش أماكن على الفرع.',
-                  style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
-                ),
-              ),
-            )
-          else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < places.length; i++) ...[
-                      if (i > 0) Divider(height: 1, color: context.hairline),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                [
-                                  '${places[i]['address'] ?? ''}',
-                                  if ((places[i]['apartment_no'] as String?)?.isNotEmpty == true)
-                                    'شقة ${places[i]['apartment_no']}',
-                                ].join(' — '),
-                                style: const TextStyle(fontSize: AppFontSize.caption),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${_n(places[i]['people'])}',
-                              style: const TextStyle(fontSize: AppFontSize.caption, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+          // الأماكن متقسمة أولاد وبنات: نفس اسم المكان ممكن يتكرر في القسمين
+          for (final g in const [
+            ['boys', 'أولاد', false],
+            ['girls', 'بنات', true],
+          ])
+            SectionPlacesCard(
+              label: g[1] as String,
+              girls: g[2] as bool,
+              places: places.where((p) => (p['section'] ?? 'boys') == g[0]).toList(),
             ),
         ],
       ),

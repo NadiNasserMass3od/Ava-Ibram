@@ -179,30 +179,16 @@ class _BranchReport extends StatelessWidget {
             const Divider(height: 22),
             const Text('المخدومين في كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
             const SizedBox(height: 8),
-            if (places.isEmpty)
-              Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText))
-            else
-              for (final p in places)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          [
-                            '${p['address'] ?? ''}',
-                            if ((p['apartment_no'] as String?)?.isNotEmpty == true) 'شقة ${p['apartment_no']}',
-                          ].join(' — '),
-                          style: const TextStyle(fontSize: AppFontSize.caption),
-                        ),
-                      ),
-                      Text(
-                        '${n(p['people'])}',
-                        style: const TextStyle(fontSize: AppFontSize.caption, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
+            // الأماكن متقسمة أولاد وبنات: نفس اسم المكان ممكن يتكرر في القسمين
+            for (final g in const [
+              ['boys', 'أولاد', false],
+              ['girls', 'بنات', true],
+            ])
+              SectionPlacesCard(
+                label: g[1] as String,
+                girls: g[2] as bool,
+                places: places.where((p) => (p['section'] ?? 'boys') == g[0]).toList(),
+              ),
           ],
         ),
         ),
