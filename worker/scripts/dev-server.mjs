@@ -71,6 +71,26 @@ insert into place_location_changes (id, place_id, lat, lon, accuracy_m, prev_lat
   on conflict (id) do nothing;
 `);
 
+// قسم البنات + أمناء القسمين — عشان شاشة التقرير تتجرّب لكل قسم لوحده
+await db.exec(`
+insert into places (id, branch_id, address, floor, apartment_no, lat, lon, accuracy_m, notes, section) values
+  ('33333333-3333-4333-8333-000000000021', '11111111-1111-4111-8111-111111111111', 'شقة بنات ١ — شارع النموذج', '٢', '٥', 30.03840, 31.20900, 20, null, 'girls'),
+  ('33333333-3333-4333-8333-000000000022', '11111111-1111-4111-8111-111111111111', 'شقة بنات ٢ — شارع المثال', '٣', '٩', 30.03870, 31.20930, 20, null, 'girls')
+  on conflict (id) do nothing;
+
+insert into people (id, place_id, name, phone, college, study_year, town) values
+  ('44444444-4444-4444-8444-000000000031', '33333333-3333-4333-8333-000000000021', 'مارينا سامح', '01111110001', 'صيدلة', 'تانية', 'أسيوط'),
+  ('44444444-4444-4444-8444-000000000032', '33333333-3333-4333-8333-000000000021', 'إيرين مجدي', '01111110002', 'تجارة', 'رابعة', 'أسيوط'),
+  ('44444444-4444-4444-8444-000000000033', '33333333-3333-4333-8333-000000000022', 'كيرلس صفوت', '01111110003', 'هندسة', 'أولى', 'أسيوط')
+  on conflict (id) do nothing;
+
+insert into servants (id, branch_id, name, role, username, password_hash, password_salt, password_iterations, must_change_password, phone, section) values
+  ('22222222-2222-4222-8222-000000000021', '11111111-1111-4111-8111-111111111111', 'أمين أولاد تجريبي', 'branch_admin', 'omar', 'pbOVFzWQH84vibsAff7D1nv7C5a9-v4_j0As1ZceirU', 'bWluYS1kZW1vLXNhbHQwMQ', 100000, false, '01000000021', 'boys'),
+  ('22222222-2222-4222-8222-000000000022', '11111111-1111-4111-8111-111111111111', 'أمينة بنات تجريبية', 'branch_admin', 'mariam', 'pbOVFzWQH84vibsAff7D1nv7C5a9-v4_j0As1ZceirU', 'bWluYS1kZW1vLXNhbHQwMQ', 100000, false, '01000000022', 'girls'),
+  ('22222222-2222-4222-8222-000000000023', '11111111-1111-4111-8111-111111111111', 'خدامة بنات تجريبية', 'servant', 'sara', 'pbOVFzWQH84vibsAff7D1nv7C5a9-v4_j0As1ZceirU', 'bWluYS1kZW1vLXNhbHQwMQ', 100000, false, '01000000023', 'girls')
+  on conflict (id) do nothing;
+`);
+
 const sql = async (strings, ...values) => {
   const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ''), '');
   const res = await db.query(text, values);
@@ -105,5 +125,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, '127.0.0.1', () => {
   console.log(`API شغال على http://127.0.0.1:${port}`);
-  console.log('حسابات التجربة: admin/Admin@2026 · mina/Mina@2026 · peter/Peter@2026');
+  console.log('حسابات التجربة: admin/Admin@2026 · mina/Mina@2026 · peter/Peter@2026 · omar/Mina@2026 (أمين أولاد) · mariam/Mina@2026 (أمينة بنات)');
 });

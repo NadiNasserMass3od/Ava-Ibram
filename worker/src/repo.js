@@ -809,6 +809,7 @@ export async function branchReport(sql, branchId) {
                       'places', x.places,
                       'people', x.people,
                       'servants', x.servants,
+                      'admins', x.admins,
                       'campaigns', x.campaigns
                     ) order by x.section)
              from (
@@ -823,6 +824,10 @@ export async function branchReport(sql, branchId) {
                         where s2.is_active and s2.branch_id = b.id
                           and s2.role in ('servant', 'branch_admin')
                           and coalesce(s2.section, 'boys') = sec.section)::int as servants,
+                      (select count(*) from servants s3
+                        where s3.is_active and s3.branch_id = b.id
+                          and s3.role = 'branch_admin'
+                          and coalesce(s3.section, 'boys') = sec.section)::int as admins,
                       (select count(*) from campaigns c2
                         where c2.branch_id = b.id
                           and coalesce(c2.section, 'boys') = sec.section)::int as campaigns

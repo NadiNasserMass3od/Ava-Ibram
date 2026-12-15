@@ -22,6 +22,8 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   List<Map<String, dynamic>> _branches = const [];
   Map<String, dynamic> _totals = const {};
+  // القسم اللي الأمين مقفول عليه (فاضي للمالك)
+  String? _section;
   bool _loading = true;
   Object? _error;
   final _searchCtrl = TextEditingController();
@@ -52,6 +54,7 @@ class _ReportScreenState extends State<ReportScreen> {
             .map((e) => (e as Map).cast<String, dynamic>())
             .toList();
         _totals = (res['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+        _section = res['section'] is String ? res['section'] as String : null;
         _loading = false;
       });
     } catch (e) {
@@ -70,7 +73,7 @@ class _ReportScreenState extends State<ReportScreen> {
     return Scaffold(
       appBar: widget.embedded
           ? null
-          : AppBar(title: Text(widget.owner ? 'تقرير الخدمة' : 'تقرير الفرع')),
+          : AppBar(title: Text(widget.owner ? 'تقرير الخدمة' : _section == null ? 'تقرير الفرع' : 'تقرير قسم ${_sectionName(_section!)}')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -105,6 +108,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           branch: b,
                           n: _n,
                           query: _q,
+                          onlySection: widget.owner ? null : _section,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => BranchReportScreen(session: widget.session, branch: b),
@@ -128,11 +132,14 @@ class _ReportScreenState extends State<ReportScreen> {
 }
 
 class _BranchReport extends StatelessWidget {
-  const _BranchReport({required this.branch, required this.n, this.query = '', this.onTap});
+  const _BranchReport({required this.branch, required this.n, this.query = '', this.onTap, this.onlySection});
   final Map<String, dynamic> branch;
   final int Function(dynamic) n;
   final String query;
   final VoidCallback? onTap;
+
+  /// أمين الفرع بيشوف قسمه بس — المالك بيشوف القسمين
+  final String? onlySection;
 
   @override
   Widget build(BuildContext context) {
@@ -179,16 +186,18 @@ class _BranchReport extends StatelessWidget {
             const Divider(height: 22),
             const Text('المخدومين في كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body)),
             const SizedBox(height: 8),
-            // الأماكن متقسمة أولاد وبنات: نفس اسم المكان ممكن يتكرر في القسمين
+            // الأماكن متقسمة أولاد وبنات: نفس اسم المكان ممكن يتكرر في القسمين.
+            // أمين الفرع بيشوف قسمه بس، والمالك بيشوف القسمين.
             for (final g in const [
               ['boys', 'أولاد', false],
               ['girls', 'بنات', true],
             ])
-              SectionPlacesCard(
-                label: g[1] as String,
-                girls: g[2] as bool,
-                places: places.where((p) => (p['section'] ?? 'boys') == g[0]).toList(),
-              ),
+              if (onlySection == null || onlySection == g[0])
+                SectionPlacesCard(
+                  label: g[1] as String,
+                  girls: g[2] as bool,
+                  places: places.where((p) => (p['section'] ?? 'boys') == g[0]).toList(),
+                ),
           ],
         ),
         ),
@@ -223,3 +232,6 @@ class _Stat extends StatelessWidget {
     );
   }
 }
+
+/// اسم القسم بالعربي (أولاد/بنات)
+String _sectionName(String s) => s == 'girls' ? 'البنات' : 'الأولاد';

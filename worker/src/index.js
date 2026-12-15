@@ -316,7 +316,7 @@ function narrowBranchToSection(branch, section) {
     places: sec.places ?? places.length,
     people: sec.people ?? places.reduce((sum, p) => sum + (p.people ?? 0), 0),
     servants: sec.servants ?? 0,
-    admins: 0,
+    admins: sec.admins ?? 0,
     places_detail: places,
     sections_detail: [sec],
   };
@@ -1350,7 +1350,8 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     // أمين الفرع بيشوف قسمه بس: الأرقام والأماكن بتتفلتر على قسمه
     const ownSection = targetSection(user, url, null);
     if (ownSection) branches = branches.map((b) => narrowBranchToSection(b, ownSection));
-    return json({ branches, totals: reportTotals(branches) }, 200, cors);
+    // بنرجّع القسم مع التقرير عشان الشاشة تعرض قسم الأمين لوحده
+    return json({ branches, totals: reportTotals(branches), section: ownSection }, 200, cors);
   }
 
   // أعياد الميلاد: قايمة الخدام والأمناء اللي عندهم تاريخ ميلاد على الفرع
