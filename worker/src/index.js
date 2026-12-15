@@ -289,6 +289,9 @@ function publicUser(user) {
     branch_id: user.branch_id,
     branch_name: user.branch_name,
     phone: user.phone ?? null,
+    birth_date: user.birth_date ?? null,
+    country: user.country ?? null,
+    father_of_confession: user.father_of_confession ?? null,
     must_change_password: !!user.must_change_password,
   };
 }
@@ -647,35 +650,77 @@ async function setLocation(request, sql, user, placeId, cors) {
 }
 
 // الخادم بيعدّل بياناته هو بس: الاسم، اليوزرنيم، التليفون. (كلمة السر لها مسار لوحده)
+// تاريخ من الداتابيز (Date أو نص) بصيغة yyyy-MM-dd
+function isoDateOnly(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
 async function updateMe(request, sql, user, cors) {
   const body = await readJson(request);
+  const current = await repo.getServant(sql, user.id);
+  if (!current) return json({ error: 'not_found' }, 404, cors);
+
+  // بنقارن كل حقل باللي متسجل بالفعل، وبنبعت للسيرفر اللي اتغيّر بس.
   const fields = {};
 
   if (body.name !== undefined) {
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
     if (!name) return json({ error: 'missing_name' }, 400, cors);
-    fields.name = name;
+    if (name !== (current.name ?? '')) fields.name = name;
   }
   if (body.phone !== undefined) {
     const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 20) : '';
-    fields.phone = phone || null;
+    const next = phone || null;
+    if ((current.phone ?? null) !== next) fields.phone = next;
+  }
+  if (body.birth_date !== undefined) {
+    const raw = body.birth_date === null ? '' : String(body.birth_date).trim().slice(0, 10);
+    if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return json({ error: 'bad_birth_date' }, 400, cors);
+    const existing = isoDateOnly(current.birth_date);
+    const next = raw || null;
+    if (existing !== next) fields.birth_date = next;
+  }
+  if (body.country !== undefined) {
+    const next = typeof body.country === 'string' && body.country.trim() ? body.country.trim().slice(0, 60) : null;
+    if ((current.country ?? null) !== next) fields.country = next;
+  }
+  if (body.father_of_confession !== undefined) {
+    const next = typeof body.father_of_confession === 'string' && body.father_of_confession.trim()
+      ? body.father_of_confession.trim().slice(0, 120)
+      : null;
+    if ((current.father_of_confession ?? null) !== next) fields.father_of_confession = next;
   }
   if (body.username !== undefined) {
     const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
     if (!username) return json({ error: 'missing_username' }, 400, cors);
     if (!/^[a-z0-9._-]{3,40}$/.test(username)) return json({ error: 'bad_username' }, 400, cors);
-    if (username !== (user.username || '').toLowerCase()) {
-      if (await repo.usernameTaken(sql, username)) return json({ error: 'username_taken' }, 409, cors);
+    // نفس اسم الدخول الحالي مش تغيير، ومش بيتحسب تعارض مع نفسه
+    if (username !== (current.username ?? '').toLowerCase()) {
+      if (await repo.usernameTaken(sql, username, user.id)) return json({ error: 'username_taken' }, 409, cors);
+      fields.username = username;
     }
-    fields.username = username;
   }
 
-  if (Object.keys(fields).length === 0) return json({ error: 'bad_request' }, 400, cors);
+  if (Object.keys(fields).length === 0) {
+    return json({ user: publicUser(current), unchanged: true }, 200, cors);
+  }
 
   const updated = await repo.updateSelf(sql, user.id, fields);
   if (!updated) return json({ error: 'not_found' }, 404, cors);
   return json(
-    { user: publicUser({ ...user, name: updated.name, username: updated.username, phone: updated.phone }) },
+    {
+      user: publicUser({
+        ...current,
+        name: updated.name,
+        username: updated.username,
+        phone: updated.phone,
+        birth_date: updated.birth_date,
+        country: updated.country,
+        father_of_confession: updated.father_of_confession,
+      }),
+    },
     200,
     cors,
   );

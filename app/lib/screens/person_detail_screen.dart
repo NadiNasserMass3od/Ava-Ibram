@@ -232,19 +232,40 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       showInfo(context, 'الاسم مينفعش يبقى فاضي');
       return;
     }
+    // بنبعت اللي اتغيّر بس
+    final before = <String, String>{
+      'name': '${p['name'] ?? ''}',
+      'phone': '${p['phone'] ?? ''}',
+      'college': '${p['college'] ?? ''}',
+      'study_year': '${p['study_year'] ?? ''}',
+      'town': '${p['town'] ?? ''}',
+      'relation': '${p['relation'] ?? ''}',
+      'country': '${p['country'] ?? ''}',
+      'father_of_confession': '${p['father_of_confession'] ?? ''}',
+      'birth_date': '${p['birth_date'] ?? ''}'.split('T').first,
+    };
+    final after = <String, String>{
+      'name': name.text.trim(),
+      'phone': phone.text.trim(),
+      'college': college.text.trim(),
+      'study_year': year.text.trim(),
+      'town': town.text.trim(),
+      'relation': relation.text.trim(),
+      'country': country.text.trim(),
+      'father_of_confession': confession.text.trim(),
+      'birth_date': birth.text.trim(),
+    };
+    final body = <String, dynamic>{};
+    after.forEach((key, value) {
+      if (value != (before[key] ?? '')) body[key] = value;
+    });
+    if (body.isEmpty) {
+      showInfo(context, 'مفيش تعديلات');
+      return;
+    }
     setState(() => _busy = true);
     try {
-      await widget.session.api.patch('/api/people/${widget.personId}', {
-        'name': name.text.trim(),
-        'phone': phone.text.trim(),
-        'college': college.text.trim(),
-        'study_year': year.text.trim(),
-        'town': town.text.trim(),
-        'relation': relation.text.trim(),
-        'country': country.text.trim(),
-        'father_of_confession': confession.text.trim(),
-        if (birth.text.trim().isNotEmpty) 'birth_date': birth.text.trim(),
-      });
+      await widget.session.api.patch('/api/people/${widget.personId}', body);
       if (!mounted) return;
       _changed = true;
       setState(() => _busy = false);

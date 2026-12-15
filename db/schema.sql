@@ -23,6 +23,8 @@ create table if not exists servants (
   birth_date date,
   college text,
   town text,
+  country text,
+  father_of_confession text,
   study_year text,
   graduated boolean not null default false,
   phone text,

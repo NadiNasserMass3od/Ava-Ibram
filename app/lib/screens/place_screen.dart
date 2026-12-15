@@ -530,8 +530,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
         const SizedBox(height: 8),
         ...p.people.map((person) => Card(
               margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                dense: true,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                // الصف كله بيتدوس — بيفتح تفاصيل المخدوم
                 onTap: () async {
                   final changed = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
@@ -540,11 +541,31 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   );
                   if (changed == true) _load();
                 },
-                title: Text(person.name),
-                subtitle: (person.phone == null || person.phone!.isEmpty) ? null : Text(person.phone!),
-                trailing: IconButton(
-                  icon: const Icon(Icons.call_outlined, size: 20),
-                  onPressed: (person.phone == null || person.phone!.isEmpty) ? null : () => _call(person.phone),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  child: Row(
+                    children: [
+                      Icon(Icons.chevron_left, size: 20, color: context.faintText),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(person.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (person.phone != null && person.phone!.isNotEmpty)
+                              Text(
+                                person.phone!,
+                                style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.call_outlined, size: 20),
+                        onPressed: (person.phone == null || person.phone!.isEmpty) ? null : () => _call(person.phone),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )),

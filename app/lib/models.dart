@@ -8,6 +8,9 @@ class User {
     required this.branchName,
     this.username = '',
     this.phone,
+    this.birthDate,
+    this.country,
+    this.fatherOfConfession,
     this.mustChangePassword = false,
   });
 
@@ -17,6 +20,9 @@ class User {
   final String branchName;
   final String username;
   final String? phone;
+  final String? birthDate;
+  final String? country;
+  final String? fatherOfConfession;
   final bool mustChangePassword;
 
   bool get isAdmin => role == 'service_admin' || role == 'branch_admin';
@@ -43,6 +49,9 @@ class User {
         branchName: '${j['branch_name'] ?? ''}',
         username: '${j['username'] ?? ''}',
         phone: j['phone'] as String?,
+        birthDate: (j['birth_date'] as String?)?.split('T').first,
+        country: j['country'] as String?,
+        fatherOfConfession: j['father_of_confession'] as String?,
         mustChangePassword: j['must_change_password'] == true,
       );
 }

@@ -19,8 +19,9 @@ export async function findUserByUsername(sql, username) {
 
 export async function getServant(sql, id) {
   const rows = await sql`
-    select s.id, s.name, s.role, s.branch_id, s.is_active, s.token_version,
-           s.must_change_password, s.phone, b.name as branch_name
+    select s.id, s.name, s.username, s.role, s.branch_id, s.is_active, s.token_version,
+           s.must_change_password, s.phone, s.birth_date, s.country, s.father_of_confession,
+           b.name as branch_name
     from servants s
     left join branches b on b.id = s.branch_id
     where s.id = ${id}::uuid
@@ -36,14 +37,21 @@ export async function getServantAuth(sql, id) {
 
 // الخادم بيعدّل بياناته هو — مفيش branch_id ولا role هنا، دول مش بتاعته
 export async function updateSelf(sql, id, fields) {
-  const hasPhone = Object.prototype.hasOwnProperty.call(fields, 'phone');
+  const has = (key) => Object.prototype.hasOwnProperty.call(fields, key);
+  const hasPhone = has('phone');
+  const hasBirth = has('birth_date');
+  const hasCountry = has('country');
+  const hasConfession = has('father_of_confession');
   const rows = await sql`
     update servants
        set name = coalesce(${fields.name ?? null}, name),
            username = coalesce(${fields.username ?? null}, username),
-           phone = case when ${hasPhone} then ${fields.phone ?? null} else phone end
+           phone = case when ${hasPhone} then ${fields.phone ?? null} else phone end,
+           birth_date = case when ${hasBirth} then ${fields.birth_date ?? null}::date else birth_date end,
+           country = case when ${hasCountry} then ${fields.country ?? null} else country end,
+           father_of_confession = case when ${hasConfession} then ${fields.father_of_confession ?? null} else father_of_confession end
      where id = ${id}::uuid
-    returning name, username, phone
+    returning name, username, phone, birth_date, country, father_of_confession
   `;
   return rows[0] ?? null;
 }
@@ -536,8 +544,12 @@ export async function servantBranch(sql, servantId) {
   return rows[0] ?? null;
 }
 
-export async function usernameTaken(sql, username) {
-  const rows = await sql`select 1 from servants where lower(username) = lower(${username}) limit 1`;
+export async function usernameTaken(sql, username, excludeId = null) {
+  const rows = await sql`
+    select 1 from servants
+    where lower(username) = lower(${username})
+      and (${excludeId}::uuid is null or id <> ${excludeId}::uuid)
+    limit 1`;
   return rows.length > 0;
 }
 

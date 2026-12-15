@@ -66,45 +66,79 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final nameCtrl = TextEditingController(text: user.name);
     final userCtrl = TextEditingController(text: user.username);
     final phoneCtrl = TextEditingController(text: user.phone ?? '');
+    final birthCtrl = TextEditingController(text: user.birthDate == null ? '' : plainDate(user.birthDate!));
+    final confessionCtrl = TextEditingController(text: user.fatherOfConfession ?? '');
+    final countryCtrl = TextEditingController(text: user.country ?? '');
     final formKey = GlobalKey<FormState>();
+    const gap = SizedBox(height: 16);
+
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('تعديل بياناتي'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameCtrl,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'الاسم'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'اكتب الاسم' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: userCtrl,
-                textInputAction: TextInputAction.next,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'اسم الدخول'),
-                validator: (v) {
-                  final value = (v ?? '').trim().toLowerCase();
-                  if (value.isEmpty) return 'اكتب اسم الدخول';
-                  if (!RegExp(r'^[a-z0-9._-]{3,40}$').hasMatch(value)) {
-                    return 'حروف إنجليزي وأرقام بس، ٣ حروف على الأقل';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'التليفون'),
-              ),
-            ],
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameCtrl,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'الاسم'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'اكتب الاسم' : null,
+                ),
+                gap,
+                TextFormField(
+                  controller: userCtrl,
+                  textInputAction: TextInputAction.next,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'اسم الدخول'),
+                  validator: (v) {
+                    final value = (v ?? '').trim().toLowerCase();
+                    if (value.isEmpty) return 'اكتب اسم الدخول';
+                    if (!RegExp(r'^[a-z0-9._-]{3,40}$').hasMatch(value)) {
+                      return 'حروف إنجليزي وأرقام بس، ٣ حروف على الأقل';
+                    }
+                    return null;
+                  },
+                ),
+                gap,
+                TextFormField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'التليفون'),
+                ),
+                gap,
+                TextFormField(
+                  controller: birthCtrl,
+                  keyboardType: TextInputType.datetime,
+                  textInputAction: TextInputAction.next,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'تاريخ الميلاد', hintText: '2001/11/10'),
+                  validator: (v) {
+                    final value = (v ?? '').trim();
+                    if (value.isEmpty) return null;
+                    if (isoFromPlainDate(value) == null) return 'اكتب التاريخ سنة/شهر/يوم — مثال 2001/11/10';
+                    return null;
+                  },
+                ),
+                gap,
+                TextFormField(
+                  controller: confessionCtrl,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'أب الاعتراف'),
+                ),
+                gap,
+                TextFormField(
+                  controller: countryCtrl,
+                  textInputAction: TextInputAction.done,
+                  decoration: const InputDecoration(labelText: 'البلد'),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -120,17 +154,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (saved != true || !mounted) return;
+
+    // بنبعت اللي اتغيّر بس — الحقل اللي زي ما هو مش تغيير
+    final body = <String, dynamic>{};
+    final newName = nameCtrl.text.trim();
+    final newUsername = userCtrl.text.trim().toLowerCase();
+    final newPhone = phoneCtrl.text.trim();
+    final newBirth = birthCtrl.text.trim().isEmpty ? '' : (isoFromPlainDate(birthCtrl.text) ?? '');
+    final newConfession = confessionCtrl.text.trim();
+    final newCountry = countryCtrl.text.trim();
+
+    if (newName != user.name) body['name'] = newName;
+    if (newUsername != user.username.toLowerCase()) body['username'] = newUsername;
+    if (newPhone != (user.phone ?? '')) body['phone'] = newPhone;
+    if (newBirth != (user.birthDate ?? '')) body['birth_date'] = newBirth;
+    if (newConfession != (user.fatherOfConfession ?? '')) body['father_of_confession'] = newConfession;
+    if (newCountry != (user.country ?? '')) body['country'] = newCountry;
+
+    if (body.isEmpty) {
+      showInfo(context, 'مفيش تعديلات');
+      return;
+    }
+
     try {
-      final res = await widget.session.api.post('/api/me', {
-        'name': nameCtrl.text.trim(),
-        'username': userCtrl.text.trim().toLowerCase(),
-        'phone': phoneCtrl.text.trim(),
-      });
+      final res = await widget.session.api.post('/api/me', body);
       final updated = (res['user'] as Map?)?.cast<String, dynamic>();
       if (updated != null) await widget.session.applyUser(updated);
       if (!mounted) return;
       setState(() {});
-      showInfo(context, 'بياناتك اتعدلت');
+      showInfo(context, res['unchanged'] == true ? 'مفيش تعديلات' : 'بياناتك اتعدلت');
     } catch (e) {
       if (mounted) showError(context, e);
     }

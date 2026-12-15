@@ -58,3 +58,19 @@ Widget dateTitle(String label, String iso) {
     ],
   );
 }
+
+/// بياخد تاريخ مكتوب سنة/شهر/يوم (أو سنة-شهر-يوم) ويرجّعه ISO yyyy-MM-dd.
+/// بيرجّع null لو مش صالح.
+String? isoFromPlainDate(String text) {
+  final clean = text.trim().replaceAll('/', '-');
+  final parts = clean.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  final dt = DateTime(y, m, d);
+  if (dt.month != m || dt.day != d) return null;
+  return '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+}

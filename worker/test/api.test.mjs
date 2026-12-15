@@ -830,3 +830,46 @@ test('١٦. موقع المكان: تأكيد قبل الاستبدال، سجل
   });
   assert.equal(notHis.status, 404);
 });
+
+test('تعديل بياناتي بنفس القيم مش بيرجع تعارض في اسم الدخول', async () => {
+  const mina = await login('mina', 'Mina@2026');
+  const me = await call('/api/me', { token: mina.token });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.user.username, 'mina');
+
+  // نفس الاسم ونفس اسم الدخول: مفيش تغيير ومفيش خطأ
+  const same = await call('/api/me', {
+    method: 'POST',
+    token: mina.token,
+    body: { name: me.body.user.name, username: me.body.user.username },
+  });
+  assert.equal(same.status, 200);
+  assert.equal(same.body.unchanged, true);
+  assert.equal(same.body.user.username, 'mina');
+
+  // تغيير حقيقي لاسم موجود عند حد تاني: 409
+  const taken = await call('/api/me', { method: 'POST', token: mina.token, body: { username: 'peter' } });
+  assert.equal(taken.status, 409);
+
+  // تغيير التليفون لوحده بيمشي
+  const phone = await call('/api/me', { method: 'POST', token: mina.token, body: { phone: '01000000009' } });
+  assert.equal(phone.status, 200);
+  assert.equal(phone.body.user.phone, '01000000009');
+});
+
+test('بياناتي: تاريخ الميلاد وأب الاعتراف والبلد — والحفظ بنفس القيم مش خطأ', async () => {
+  const mina = await login('mina', 'Mina@2026');
+  const body = { birth_date: '1995-05-04', father_of_confession: 'أبونا مكسيموس', country: 'مصر' };
+  const set = await call('/api/me', { method: 'POST', token: mina.token, body });
+  assert.equal(set.status, 200);
+  assert.equal(set.body.user.country, 'مصر');
+  assert.equal(set.body.user.father_of_confession, 'أبونا مكسيموس');
+  assert.ok(String(set.body.user.birth_date).startsWith('1995-05-04'));
+
+  const again = await call('/api/me', { method: 'POST', token: mina.token, body });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.unchanged, true);
+
+  const bad = await call('/api/me', { method: 'POST', token: mina.token, body: { birth_date: '10/11/2001' } });
+  assert.equal(bad.status, 400);
+});
