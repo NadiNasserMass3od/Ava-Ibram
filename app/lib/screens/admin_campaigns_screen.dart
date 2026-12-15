@@ -347,14 +347,13 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
     final places = preview['places'] ?? c.placesTotal;
     final servants = preview['servants'] ?? 0;
     final visits = preview['visits'] ?? 0;
-    final people = preview['people'] ?? 0;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('حذف الافتقاد نهائي؟'),
         content: Text(
-          'هيتمسح «${c.name}» وكل اللي جواه: '
-          '$places مكان مسند، $servants خادم، $visits افتقاد مسجل، و$people مخدوم اتسجلوا فيه.\n\n'
+          'هيتمسح: الافتقاد «${c.name}» وكل الزيارات اللي جواه ($visits زيارة مسجلة).\n\n'
+          'مش هيتمسح: الأماكن ($places) والخدام ($servants) والمخدومين — كلهم هيفضلوا زي ما هم.\n\n'
           'الحذف نهائي ومش هيرجع تاني.',
           style: const TextStyle(height: 1.6),
         ),
