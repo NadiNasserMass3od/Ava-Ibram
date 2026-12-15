@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,7 @@ class Session extends ChangeNotifier {
         session.api.token = token;
         session.user = User.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
         await session._attachOffline();
+        await session._prefetch();
       } catch (_) {
         await session.signOut();
       }
@@ -67,6 +69,8 @@ class Session extends ChangeNotifier {
     await _prefs.setString(_tokenKey, token);
     await _prefs.setString(_userKey, jsonEncode(res['user']));
     await _attachOffline();
+    // بننزّل بيانات الخدمة مرة واحدة قبل ما الشاشات تفتح، عشان كل مسار يتطلب مرة واحدة بس
+    await _prefetch();
     notifyListeners();
   }
 
@@ -82,6 +86,47 @@ class Session extends ChangeNotifier {
     api.cache = _cache;
     api.outbox = box;
     await box.flush();
+  }
+
+  /// كل البيانات اللي التطبيق محتاجها، مرة واحدة بعد الدخول وانت على النت.
+  /// بعد كده الشاشات بتقرأ من الكاش على طول، والطلب بيحصل بس لو الكاش قديم.
+  List<String> _prefetchPaths() {
+    final role = user?.role ?? 'servant';
+    if (role == 'owner' || role == 'service_admin') {
+      return const [
+        '/api/me',
+        '/api/owner/overview',
+        '/api/owner/report',
+        '/api/owner/branches',
+      ];
+    }
+    if (role == 'branch_admin') {
+      return const [
+        '/api/me',
+        '/api/home',
+        '/api/admin/servants',
+        '/api/admin/campaigns',
+        '/api/admin/places',
+        '/api/admin/report',
+        '/api/admin/visits?limit=200',
+        '/api/admin/attendance/days',
+        '/api/admin/birthdays',
+      ];
+    }
+    return const [
+      '/api/me',
+      '/api/home',
+      '/api/campaigns',
+      '/api/places',
+    ];
+  }
+
+  Future<void> _prefetch() async {
+    try {
+      await api.prefetchAll(_prefetchPaths());
+    } catch (_) {
+      // مفيش نت؟ الشاشات هتقرأ من الكاش
+    }
   }
 
   Future<void> signOut() async {

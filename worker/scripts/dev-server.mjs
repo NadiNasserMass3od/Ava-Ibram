@@ -107,6 +107,8 @@ const server = http.createServer(async (req, res) => {
   for await (const chunk of req) chunks.push(chunk);
   const hasBody = !['GET', 'HEAD'].includes(req.method || 'GET') && chunks.length > 0;
 
+  // لوج لكل طلب — عشان نقيس عدد الريكوستات في التجربة
+  console.log(`REQ ${req.method} ${req.url}`);
   const request = new Request(`http://127.0.0.1:${port}${req.url}`, {
     method: req.method,
     headers: req.headers,

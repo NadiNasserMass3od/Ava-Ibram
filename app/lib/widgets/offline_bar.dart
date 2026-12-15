@@ -41,13 +41,20 @@ class OfflineBar extends StatelessWidget {
         final pending = box.pendingCount;
         final rejected = box.rejectedCount;
         final offline = api.servedFromCache;
+        final prefetching = api.prefetching.value;
 
-        if (pending == 0 && rejected == 0 && !offline) return const SizedBox.shrink();
+        if (pending == 0 && rejected == 0 && !offline && !prefetching) {
+          return const SizedBox.shrink();
+        }
 
         late final String text;
         late final IconData icon;
         late final Color tint;
-        if (rejected > 0) {
+        if (prefetching && pending == 0 && rejected == 0) {
+          text = 'بينزّل بيانات الخدمة مرة واحدة…';
+          icon = Icons.cloud_download_outlined;
+          tint = context.mutedText;
+        } else if (rejected > 0) {
           text = 'فيه $rejected حاجة السيرفر رفضها — محتاجة مراجعة';
           icon = Icons.error_outline;
           tint = context.dangerColor;

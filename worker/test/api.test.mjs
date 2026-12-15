@@ -1010,6 +1010,25 @@ test('الأقسام: أمين البنات بيشوف أماكن البنات �
   assert.equal(auto.body.place.section, 'girls');
 });
 
+test('الأقسام: أمين الأولاد بيشوف الأماكن اللي من غير قسم (بتتحسب أولاد)', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  await sql`update servants set role = 'branch_admin', section = 'boys' where username = 'admin'`;
+
+  const list = await call('/api/admin/places', { token: admin.token });
+  assert.equal(list.status, 200);
+  assert.ok(list.body.places.length > 0, 'أمين الأولاد لازم يشوف أماكن فرعه اللي من غير قسم');
+  assert.ok(
+    list.body.places.every((p) => (p.section ?? 'boys') === 'boys'),
+    'مافيش أي مكان بنات في القايمة',
+  );
+
+  // ويفتح تفاصيل مكان من غير قسم من غير ما يترفض
+  const place = list.body.places[0];
+  const detail = await call(`/api/places/${place.id}`, { token: admin.token });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.place.id, place.id);
+});
+
 test('الأقسام: تقرير الفرع فيه تفصيل لكل قسم، والمالك بيقدر يفلتر', async () => {
   const admin = await login('admin', 'Admin@2026');
   const girls = await call('/api/admin/places', {

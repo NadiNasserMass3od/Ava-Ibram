@@ -81,6 +81,16 @@ class Api {
   bool servedFromCache = false;
   DateTime? cacheAt;
 
+  /// كام طلب GET راح للسيرفر من أول ما التطبيق فتح (للقياس والاختبار)
+  int networkReads = 0;
+
+  /// الكاش الطازج: لو البيانات محفوظة من أقل من كده، الشاشة بتقرأ من الكاش
+  /// من غير أي طلب للسيرفر. التحديث بيحصل مرة عند فتح الشاشة بالكتير.
+  static const Duration freshWindow = Duration(seconds: 45);
+
+  /// بينزّل بيانات الخدمة كلها مرة واحدة بعد الدخول (prefetch)
+  final ValueNotifier<bool> prefetching = ValueNotifier<bool>(false);
+
   /// سياق المالك وهو بيتصفح فرع: أي طلب إداري بيتبعت بالفرع/القسم المختار
   String? ctxBranchId;
   String? ctxSection;
@@ -105,10 +115,37 @@ class Api {
     return base.replace(queryParameters: {...base.queryParameters, ...extra});
   }
 
-  /// القراية: بنجيب من السيرفر وبنخزن، ولو مفيش نت بنفتح من الكاش
-  Future<Map<String, dynamic>> get(String path) async {
+  /// طلبات شغالة دلوقتي: لو نفس المسار اتطلب تاني وهو في الطريق، بنستنى نفس الطلب
+  /// بدل ما نعمل ريكوست تاني (ده اللي بيمنع تكرار الطلب وقت الـprefetch)
+  final Map<String, Future<Map<String, dynamic>>> _inflight = {};
+
+  /// القراية: الكاش الطازج الأول (من غير طلب)، وبعد كده السيرفر، ولو مفيش نت الكاش
+  Future<Map<String, dynamic>> get(String path, {Duration? freshFor}) async {
+    final window = freshFor ?? freshWindow;
+    if (window > Duration.zero) {
+      final cachedNow = cache?.get(path);
+      final at = cache?.at(path);
+      if (cachedNow != null && at != null && DateTime.now().difference(at) < window) {
+        servedFromCache = false;
+        cacheAt = at;
+        return cachedNow;
+      }
+    }
+    final running = _inflight[path];
+    if (running != null) return running;
+    final fut = _getNetwork(path);
+    _inflight[path] = fut;
+    try {
+      return await fut;
+    } finally {
+      _inflight.remove(path);
+    }
+  }
+
+  Future<Map<String, dynamic>> _getNetwork(String path) async {
     try {
       final data = await _send('GET', path);
+      networkReads++;
       servedFromCache = false;
       cacheAt = null;
       await cache?.put(path, data);
@@ -122,6 +159,30 @@ class Api {
       cacheAt = cache?.at(path);
       syncTick.value++;
       return cached;
+    }
+  }
+
+  /// تنزيل مجموعة مسارات مرة واحدة (prefetch) — بيستخدمه Session بعد الدخول.
+  /// freshFor: zero يعني هات من السيرفر حتى لو في كاش.
+  Future<void> prefetchAll(List<String> paths) async {
+    if (paths.isEmpty) return;
+    prefetching.value = true;
+    syncTick.value++;
+    try {
+      for (final p in paths) {
+        try {
+          await get(p, freshFor: Duration.zero);
+        } on ApiException catch (e) {
+          // مفيش نت خالص؟ بنوقف التنزيل على طول بدل ما نستنى ٩ محاولات فاشلة
+          if (e.code == 'network') break;
+          // مسار واحد فشل (صلاحية مثلًا) مش بيوقف الباقي
+        } catch (_) {
+          // أي خطأ تاني: الشاشة هتحاول تاني لما تتفتح
+        }
+      }
+    } finally {
+      prefetching.value = false;
+      syncTick.value++;
     }
   }
 

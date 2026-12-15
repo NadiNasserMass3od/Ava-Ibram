@@ -167,7 +167,7 @@ export async function listPlacesForAdmin(sql, campaignId, branchId, section = nu
     from places p
     where p.is_active
       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
-      and (${section}::text is null or p.section = ${section})
+      and (${section}::text is null or coalesce(p.section, 'boys') = ${section})
     order by p.address
   `;
 }
@@ -204,7 +204,7 @@ export async function placeForAdmin(sql, campaignId, placeId, branchId, section 
     left join campaigns c on c.id = ${campaignId}::uuid
     where p.id = ${placeId}::uuid
       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
-      and (${section}::text is null or p.section = ${section})
+      and (${section}::text is null or coalesce(p.section, 'boys') = ${section})
     limit 1
   `;
   return rows[0] ?? null;
@@ -419,7 +419,7 @@ export async function listServants(sql, branchId, section = null) {
     where is_active
       and role = 'servant'
       and (${branchId}::uuid is null or branch_id = ${branchId}::uuid)
-      and (${section}::text is null or section = ${section})
+      and (${section}::text is null or coalesce(section, 'boys') = ${section})
     order by name
   `;
 }
@@ -684,7 +684,7 @@ export async function listBranchPlaces(sql, branchId, section = null) {
     from places p
     where p.is_active
       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
-      and (${section}::text is null or p.section = ${section})
+      and (${section}::text is null or coalesce(p.section, 'boys') = ${section})
     order by p.address
   `;
 }
