@@ -5,7 +5,7 @@ import '../models.dart';
 import '../session.dart';
 import '../ui.dart';
 
-/// الأماكن والأفراد: ضيف مكان (عنوان/دور/شقة/ملاحظات) وضيف الأفراد اللي فيه
+/// الأماكن والمخدومين: ضيف مكان (عنوان/دور/شقة/ملاحظات) وضيف المخدومين اللي فيه
 class AdminPlacesScreen extends StatefulWidget {
   const AdminPlacesScreen({super.key, required this.session});
   final Session session;
@@ -195,7 +195,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
           }
 
           return AlertDialog(
-            title: const Text('فرد جديد'),
+            title: const Text('مخدوم جديد'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -253,7 +253,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
     yearCtrl.dispose();
     townCtrl.dispose();
     if (res == true && mounted) {
-      showInfo(context, 'اتضاف الأفراد');
+      showInfo(context, 'اتضاف المخدومين');
       _load();
     }
   }
@@ -295,7 +295,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                                   [
                                     if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
                                     if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
-                                    'أفراد ${p.people}',
+                                    'المخدومين ${p.people}',
                                     if (p.hasLocation) 'عليه موقع',
                                   ].join(' · '),
                                   style: const TextStyle(fontSize: 12),

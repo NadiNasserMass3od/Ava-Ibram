@@ -9,9 +9,21 @@ import 'reminder.dart';
 import 'session.dart';
 import 'theme.dart';
 
+// للتجربة والمراجعة بس: دخول تلقائي لو البناء اتعمل بـ--dart-define=DEMO_USER=...
+const _demoUser = String.fromEnvironment('DEMO_USER');
+const _demoPass = String.fromEnvironment('DEMO_PASS');
+const _forceDark = bool.fromEnvironment('FORCE_DARK');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final session = await Session.load();
+  if (!session.isLoggedIn && _demoUser.isNotEmpty) {
+    try {
+      await session.signIn(_demoUser, _demoPass);
+    } catch (_) {
+      // لو الدخول التلقائي فشل، بنكمّل عادي على شاشة الدخول
+    }
+  }
   // التذكير المحلي على أندرويد؛ على الويب والآيفون بيرجع فوراً من غير حاجة
   await ReminderService.init();
   runApp(AppRoot(session: session));
@@ -30,7 +42,7 @@ class AppRoot extends StatelessWidget {
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
       // الوضع الغامق جاهز، وهيتفتح بعد ما الشاشات تتظبط عليه
-      themeMode: ThemeMode.light,
+      themeMode: _forceDark ? ThemeMode.dark : ThemeMode.system,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [

@@ -5,7 +5,7 @@ import '../session.dart';
 import '../ui.dart';
 
 /// الإسناد السنوي: كل مكان ليه خادم أو أكتر، وده بيفضل طول السنة.
-/// الافتقاد مالهاش علاقة بالإسناد — هي بس اللفة اللي بتتسجل عليها الزيارات.
+/// الافتقاد مالهاش علاقة بالإسناد — هو بس الفترة اللي بتتسجل عليها الزيارات.
 class AdminAssignScreen extends StatefulWidget {
   const AdminAssignScreen({super.key, required this.session});
   final Session session;
@@ -134,7 +134,7 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
                 [
                   if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                   names.isEmpty ? 'مفيش مسؤول' : 'المسؤول: ${names.join('، ')}',
-                  'أفراد ${p.people}',
+                  'المخدومين ${p.people}',
                 ].join(' · '),
                 style: const TextStyle(fontSize: 12),
               ),

@@ -18,6 +18,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<Campaign> _campaigns = const [];
+  Map<String, dynamic> _totals = const {};
   bool _loading = true;
   Object? _error;
 
@@ -35,9 +36,19 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final res = await widget.session.api.get('/api/home');
       final list = (res['campaigns'] as List?) ?? const [];
+      Map<String, dynamic> totals = const {};
+      if (widget.session.user?.isAdmin == true) {
+        try {
+          final report = await widget.session.api.get('/api/admin/report');
+          totals = (report['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+        } catch (_) {
+          totals = const {};
+        }
+      }
       if (!mounted) return;
       setState(() {
         _campaigns = list.map((e) => Campaign.fromJson((e as Map).cast<String, dynamic>())).toList();
+        _totals = totals;
         _loading = false;
       });
       _refreshReminder(_campaigns);
@@ -110,6 +121,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         user.isAdmin ? '${user.roleLabel} — ${user.branchName}' : '${user.roleLabel} — ${user.branchName}',
                         style: TextStyle(color: context.mutedText, fontSize: 13),
                       ),
+                      if (user.isAdmin && _totals.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                            child: Row(
+                              children: [
+                                _Stat(label: 'أماكن', value: '${_totals['places'] ?? 0}'),
+                                _Stat(label: 'خدام', value: '${_totals['servants'] ?? 0}'),
+                                _Stat(label: 'مخدومين', value: '${_totals['people'] ?? 0}'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Card(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -216,8 +242,8 @@ class _CampaignCard extends StatelessWidget {
             Row(
               children: [
                 _Stat(label: isAdmin ? 'أماكن مسندة' : 'أماكني', value: '${c.placesTotal}'),
-                _Stat(label: 'اتفتقدت', value: '${c.placesDone}'),
-                _Stat(label: 'لسه', value: '${c.placesLeft}'),
+                _Stat(label: 'اتزارت', value: '${c.placesDone}'),
+                _Stat(label: 'فاضل', value: '${c.placesLeft}'),
                 if (isAdmin) _Stat(label: 'خدام', value: '${c.servantsCount}'),
               ],
             ),
@@ -232,7 +258,7 @@ class _CampaignCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'خلصت ${c.placesDone} من ${c.placesTotal} (${c.percent}٪)',
+              'اتزار ${c.placesDone} من ${c.placesTotal} (${c.percent}٪)',
               style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
             const SizedBox(height: 12),

@@ -112,9 +112,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                           child: Row(
                             children: [
                               _Stat(label: 'فروع', value: _overview.branches),
-                              _Stat(label: 'مسؤولين', value: _overview.admins),
-                              _Stat(label: 'خدام', value: _overview.servants),
-                              _Stat(label: 'زيارات', value: _overview.visits),
+                              _Stat(label: 'أماكن', value: _overview.places),
                             ],
                           ),
                         ),
@@ -225,8 +223,8 @@ class _BranchCard extends StatelessWidget {
             Row(
               children: [
                 _MiniStat(label: 'أماكن', value: branch.places),
-                _MiniStat(label: 'أفراد', value: branch.people),
                 _MiniStat(label: 'خدام', value: branch.servants),
+                _MiniStat(label: 'مخدومين', value: branch.people),
                 _MiniStat(label: 'زيارات', value: branch.visits),
               ],
             ),

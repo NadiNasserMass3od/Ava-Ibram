@@ -96,13 +96,13 @@ class _PlacesScreenState extends State<PlacesScreen> {
                                 [
                                   if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                                   if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
-                                  'أفراد ${p.peopleCount}',
+                                  'المخدومين ${p.peopleCount}',
                                   if (widget.isAdmin && p.servantName != null) 'المسؤول: ${p.servantName}',
                                 ].join(' — '),
                                 style: const TextStyle(fontSize: 12),
                               ),
                               trailing: Text(
-                                p.done ? 'اتفتقد' : 'لسه',
+                                p.done ? 'اتزار' : 'فاضل',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: p.done ? kBrand : Colors.orange.shade800,

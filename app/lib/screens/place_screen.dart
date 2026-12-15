@@ -97,7 +97,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     );
   }
 
-  /// الخريطة بتتفتح بالإحداثيات بس، من غير اسم المكان ولا أرقام الأفراد
+  /// الخريطة بتتفتح بالإحداثيات بس، من غير اسم المكان ولا أرقام المخدومين
   Future<void> _openMap() async {
     final p = _place;
     if (p == null || !p.hasLocation) return;
@@ -117,7 +117,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     if (p == null) return;
     final cid = widget.campaignId;
     if (cid == null) {
-      showInfo(context, 'اختار لفة مفتوحة الأول عشان تسجّل زيارة');
+      showInfo(context, 'اختار افتقاد مفتوح الأول عشان تسجّل زيارة');
       return;
     }
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -215,10 +215,10 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   const SizedBox(height: 10),
                   Text(
                     p.campaignName.isEmpty
-                        ? 'مفيش لفة مفتوحة دلوقتي، فمش هينفع تسجّل زيارة. بيانات المكان بتتعدل عادي.'
+                        ? 'مفيش افتقاد مفتوح دلوقتي، فمش هينفع تسجّل زيارة. بيانات المكان بتتعدل عادي.'
                         : p.campaignEnded
-                            ? 'اللفة خلص تاريخها، التسجيل مقفول. كلّم أمين الفرع لو محتاج يمددها.'
-                            : 'اللفة اتقفلت، التسجيل مقفول.',
+                            ? 'الافتقاد خلص تاريخه، التسجيل مقفول. كلّم أمين الفرع لو محتاج يمددها.'
+                            : 'الافتقاد اتقفل، التسجيل مقفول.',
                     style: const TextStyle(fontSize: 12, color: Colors.orange),
                   ),
                 ],
@@ -268,9 +268,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
         Row(
           children: [
             const Expanded(
-              child: Text('الأفراد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              child: Text('المخدومين', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             ),
-            Text('أفراد ${p.people.length}', style: TextStyle(fontSize: 12, color: context.mutedText)),
+            Text('المخدومين ${p.people.length}', style: TextStyle(fontSize: 12, color: context.mutedText)),
           ],
         ),
         const SizedBox(height: 8),

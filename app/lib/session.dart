@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'models.dart';
 
-/// الجلسة: التوكن وبيانات المستخدم بس. مفيش أي بيانات أفراد محفوظة على الجهاز.
+/// الجلسة: التوكن وبيانات المستخدم بس. مفيش أي بيانات مخدومين محفوظة على الجهاز.
 /// الخروج بيمسح كل حاجة، عشان لما يدخل حساب تاني مايفضلش أي أثر من الأول.
 class Session extends ChangeNotifier {
   Session._(this._prefs);

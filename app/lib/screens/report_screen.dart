@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../session.dart';
 import '../ui.dart';
 
-/// تقرير الفرع: الأماكن، عدد الأفراد في كل مكان، إجمالي الناس، الخدام، والمسؤولين.
+/// تقرير الفرع: الأماكن، عدد المخدومين في كل مكان، إجمالي الناس، الخدام، والمسؤولين.
 /// المالك بيشوف كل فرع لوحده + إجمالي الخدمة.
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key, required this.session, this.owner = false});
@@ -78,7 +78,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                   children: [
                                     _Stat(label: 'فروع', value: _n(_totals['branches'])),
                                     _Stat(label: 'أماكن', value: _n(_totals['places'])),
-                                    _Stat(label: 'أفراد', value: _n(_totals['people'])),
+                                    _Stat(label: 'مخدومين', value: _n(_totals['people'])),
                                   ],
                                 ),
                                 const SizedBox(height: 10),
@@ -143,13 +143,13 @@ class _BranchReport extends StatelessWidget {
             Row(
               children: [
                 _Stat(label: 'أماكن', value: n(branch['places'])),
-                _Stat(label: 'أفراد', value: n(branch['people'])),
+                _Stat(label: 'مخدومين', value: n(branch['people'])),
                 _Stat(label: 'خدام', value: n(branch['servants'])),
                 _Stat(label: 'مسؤولين', value: n(branch['admins'])),
               ],
             ),
             const Divider(height: 22),
-            const Text('أفراد كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const Text('المخدومين في كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
             const SizedBox(height: 6),
             if (places.isEmpty)
               Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: 12, color: context.mutedText))
