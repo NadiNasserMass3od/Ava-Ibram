@@ -117,14 +117,18 @@ class _AttendanceDayScreenState extends State<AttendanceDayScreen> {
     if (_changed.isEmpty || _saving) return;
     setState(() => _saving = true);
     try {
-      await widget.session.api.post('/api/admin/attendance/bulk', {
-        'day': widget.day,
-        'entries': [
-          for (final r in _rows)
-            if (_changed.contains('${r['servant_id']}'))
-              {'servant_id': r['servant_id'], 'status': _status['${r['servant_id']}']},
-        ],
-      });
+      await widget.session.api.postOrQueue(
+        '/api/admin/attendance/bulk',
+        {
+          'day': widget.day,
+          'entries': [
+            for (final r in _rows)
+              if (_changed.contains('${r['servant_id']}'))
+                {'servant_id': r['servant_id'], 'status': _status['${r['servant_id']}']},
+          ],
+        },
+        label: 'حضور يوم ${widget.day}',
+      );
       if (!mounted) return;
       setState(() {
         _saving = false;

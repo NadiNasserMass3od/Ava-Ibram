@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../widgets/offline_bar.dart';
 import 'admin_assign_screen.dart';
 import 'admin_attendance_screen.dart';
 import 'admin_campaigns_screen.dart';
@@ -140,6 +141,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
       body: Column(
         children: [
+          OfflineBar(api: widget.session.api, outbox: widget.session.outbox),
           // كارت الترحيب والأرقام اتشال من الشاشة دي بس
           // مفيش شرايح قسم هنا: إدارة الفرع للفرع كله
           _tabsRow(),

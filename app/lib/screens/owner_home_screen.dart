@@ -5,6 +5,7 @@ import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../widgets/offline_bar.dart';
 import 'branch_admins_screen.dart';
 import 'create_branch_screen.dart';
 import 'profile_screen.dart';
@@ -303,7 +304,11 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         icon: const Icon(Icons.add_business),
         label: const Text('فرع جديد'),
       ),
-      body: RefreshIndicator(
+      body: Column(
+        children: [
+          OfflineBar(api: widget.session.api, outbox: widget.session.outbox),
+          Expanded(
+            child: RefreshIndicator(
         onRefresh: _load,
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -362,6 +367,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                       ),
                     ],
                   ),
+            ),
+          ),
+        ],
       ),
     );
   }

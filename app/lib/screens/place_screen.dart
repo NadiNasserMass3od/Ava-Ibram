@@ -7,6 +7,7 @@ import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../widgets/offline_bar.dart';
 import 'person_detail_screen.dart';
 import 'place_history_screen.dart';
 import 'visit_screen.dart';
@@ -318,10 +319,14 @@ class _PlaceScreenState extends State<PlaceScreen> {
         'study_year': yearCtrl.text.trim(),
       };
       if (townCtrl.text.trim().isNotEmpty) body['town'] = townCtrl.text.trim();
-      await widget.session.api.post('/api/places/${widget.placeId}/people', body);
+      final res = await widget.session.api.postOrQueue(
+        '/api/places/${widget.placeId}/people',
+        body,
+        label: 'مخدوم جديد: ${body['name']}',
+      );
       if (!mounted) return;
-      showInfo(context, 'اتضاف المخدوم');
-      await _load();
+      showInfo(context, res['queued'] == true ? 'اتسجل وهيتضاف أول ما النت يرجع' : 'اتضاف المخدوم');
+      if (res['queued'] != true) await _load();
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -379,11 +384,18 @@ class _PlaceScreenState extends State<PlaceScreen> {
     final canVisit = p != null && p.isAssigned && p.campaignOpen;
     return Scaffold(
       appBar: AppBar(title: const Text('المكان')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? ErrorView(error: _error!, onRetry: _load)
-              : RefreshIndicator(onRefresh: _load, child: _buildBody(p!)),
+      body: Column(
+        children: [
+          OfflineBar(api: widget.session.api, outbox: widget.session.outbox),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? ErrorView(error: _error!, onRetry: _load)
+                    : RefreshIndicator(onRefresh: _load, child: _buildBody(p!)),
+          ),
+        ],
+      ),
       bottomNavigationBar: canVisit
           ? SafeArea(
               child: Padding(

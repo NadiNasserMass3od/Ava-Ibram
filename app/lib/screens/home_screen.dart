@@ -5,6 +5,7 @@ import '../reminder.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../widgets/offline_bar.dart';
 import 'admin_home_screen.dart';
 import 'places_screen.dart';
 import 'profile_screen.dart';
@@ -105,7 +106,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: Column(
+        children: [
+          OfflineBar(api: widget.session.api, outbox: widget.session.outbox),
+          Expanded(
+            child: RefreshIndicator(
         onRefresh: _load,
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -187,6 +192,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             )),
                     ],
                   ),
+            ),
+          ),
+        ],
       ),
     );
   }

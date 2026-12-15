@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'offline.dart';
 
 class ApiException implements Exception {
   ApiException(this.status, this.code, [this.body]);
@@ -68,6 +70,17 @@ class Api {
 
   String? token;
 
+  /// كاش القراية والطابور: بيتظبطوا بعد الدخول (Session)
+  OfflineCache? cache;
+  Outbox? outbox;
+
+  /// بيتغير كل مرة نستخدم كاش أو الطابور بيتحرك، عشان البانر يتحدث
+  final ValueNotifier<int> syncTick = ValueNotifier<int>(0);
+
+  /// آخر قراية جت من الكاش (يعني مفيش نت)
+  bool servedFromCache = false;
+  DateTime? cacheAt;
+
   /// سياق المالك وهو بيتصفح فرع: أي طلب إداري بيتبعت بالفرع/القسم المختار
   String? ctxBranchId;
   String? ctxSection;
@@ -92,7 +105,57 @@ class Api {
     return base.replace(queryParameters: {...base.queryParameters, ...extra});
   }
 
-  Future<Map<String, dynamic>> get(String path) => _send('GET', path);
+  /// القراية: بنجيب من السيرفر وبنخزن، ولو مفيش نت بنفتح من الكاش
+  Future<Map<String, dynamic>> get(String path) async {
+    try {
+      final data = await _send('GET', path);
+      servedFromCache = false;
+      cacheAt = null;
+      await cache?.put(path, data);
+      syncTick.value++;
+      return data;
+    } on ApiException catch (e) {
+      if (e.code != 'network') rethrow;
+      final cached = cache?.get(path);
+      if (cached == null) rethrow;
+      servedFromCache = true;
+      cacheAt = cache?.at(path);
+      syncTick.value++;
+      return cached;
+    }
+  }
+
+  /// طلب خام (بيستخدمه الطابور وقت الرفع)
+  Future<Map<String, dynamic>> sendRaw(String method, String path, Map<String, dynamic>? body) =>
+      _send(method, path, body: body);
+
+  /// كتابة عادية، ولو مفيش نت بتتحط في الطابور وتترفع لوحدها أول ما النت يرجع
+  Future<Map<String, dynamic>> postOrQueue(
+    String path,
+    Map<String, dynamic> body, {
+    required String label,
+  }) async {
+    try {
+      final data = await _send('POST', path, body: body);
+      servedFromCache = false;
+      syncTick.value++;
+      return data;
+    } on ApiException catch (e) {
+      if (e.code != 'network' || outbox == null) rethrow;
+      await outbox!.add(
+        PendingOp(
+          id: newLocalId('op'),
+          method: 'POST',
+          path: path,
+          body: body,
+          label: label,
+          createdAt: DateTime.now(),
+        ),
+      );
+      syncTick.value++;
+      return <String, dynamic>{'queued': true};
+    }
+  }
 
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) => _send('POST', path, body: body);
 

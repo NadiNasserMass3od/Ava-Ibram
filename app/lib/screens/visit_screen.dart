@@ -1,10 +1,10 @@
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../models.dart';
 import '../session.dart';
+import '../offline.dart';
 import '../ui.dart';
 
 class VisitScreen extends StatefulWidget {
@@ -29,12 +29,9 @@ class _VisitScreenState extends State<VisitScreen> {
   bool _busy = false;
   String? _error;
 
-  /// بيتولد على الموبايل، فلو الإرسال اتكرر مايتعملش زيارتين
-  String _newClientId() {
-    final r = Random.secure();
-    final bytes = List<int>.generate(16, (_) => r.nextInt(256));
-    return 'v-${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
-  }
+  /// بيتولد مرة واحدة وقت فتح الشاشة، فالزيارة الواحدة ليها نفس الرقم
+  /// حتى لو الإرسال اتكرر أو اترفعت من الطابور بعدين — فمش بتتسجل مرتين
+  late final String _clientId = newLocalId('v');
 
   @override
   void dispose() {
@@ -49,15 +46,20 @@ class _VisitScreenState extends State<VisitScreen> {
       _error = null;
     });
     try {
-      await widget.session.api.post('/api/visits', {
-        'campaign_id': widget.campaignId,
-        'place_id': widget.place.id,
-        'client_id': _newClientId(),
-        'notes': _noteCtrl.text.trim(),
-        'present_person_ids': _present.toList(),
-      });
+      final res = await widget.session.api.postOrQueue(
+        '/api/visits',
+        {
+          'campaign_id': widget.campaignId,
+          'place_id': widget.place.id,
+          'client_id': _clientId,
+          'notes': _noteCtrl.text.trim(),
+          'present_person_ids': _present.toList(),
+        },
+        label: 'افتقاد ${widget.place.address}',
+      );
       if (!mounted) return;
-      showInfo(context, 'اتسجلت الزيارة');
+      final queued = res['queued'] == true;
+      showInfo(context, queued ? 'اتسجلت وهتترفع لوحدها أول ما النت يرجع' : 'اتسجلت الزيارة');
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
