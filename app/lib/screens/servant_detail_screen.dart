@@ -11,19 +11,21 @@ class ServantDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // كل الحقول بتظهر دايمًا — الفاضي بيتكتب جنبه «—» عشان يبان إنه موجود
+    String v(String? s) => (s == null || s.trim().isEmpty) ? '—' : s.trim();
     final lines = <List<String>>[
-      ['الاسم', row.name],
-      ['الدور', row.roleLabel],
-      if (row.sectionLabel.isNotEmpty) ['القسم', row.sectionLabel],
-      ['اليوزر', row.username],
-      if ((row.phone ?? '').isNotEmpty) ['الموبايل', row.phone!],
-      if ((row.studyYear ?? '').isNotEmpty) ['سنة', row.studyYear!],
-      if ((row.college ?? '').isNotEmpty) ['الكلية/المدرسة', row.college!],
-      if ((row.country ?? '').isNotEmpty) ['البلد', row.country!],
-      if ((row.fatherOfConfession ?? '').isNotEmpty) ['أب الاعتراف', row.fatherOfConfession!],
-      if ((row.birthDate ?? '').isNotEmpty) ['تاريخ الميلاد', formatDate(row.birthDate!)],
+      ['الاسم', v(row.name)],
+      ['هو مين', row.roleLabel],
+      ['القسم', v(row.sectionLabel)],
+      ['اليوزر', v(row.username)],
+      ['الموبايل', v(row.phone)],
+      ['سنة كام', v(row.studyYear)],
+      ['الكلية/المدرسة', v(row.college)],
+      ['من بلد', v(row.country)],
+      ['أب الاعتراف', v(row.fatherOfConfession)],
+      ['تاريخ الميلاد', row.birthDate == null || row.birthDate!.isEmpty ? '—' : formatDate(row.birthDate!)],
       ['الحالة', row.active ? 'شغّال' : 'متعطّل'],
-      if (row.mustChange) ['كلمة السر', 'لسه مغيّرش كلمة السر المؤقتة'],
+      ['كلمة السر', row.mustChange ? 'لسه مغيّرش كلمة السر المؤقتة' : 'متغيّرة'],
     ];
 
     return Scaffold(

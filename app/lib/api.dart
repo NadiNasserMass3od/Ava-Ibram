@@ -85,12 +85,22 @@ class Api {
 
     http.Response res;
     try {
+      // كل فعل بيتبعت بفعله الصح — السيرفر بيرفض PATCH/DELETE لو جاله POST
+      const limit = Duration(seconds: 20);
       if (method == 'GET') {
-        res = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+        res = await _client.get(uri, headers: headers).timeout(limit);
+      } else if (method == 'PATCH') {
+        res = await _client
+            .patch(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}))
+            .timeout(limit);
+      } else if (method == 'DELETE') {
+        res = await _client
+            .delete(uri, headers: headers, body: body == null ? null : jsonEncode(body))
+            .timeout(limit);
       } else {
         res = await _client
             .post(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}))
-            .timeout(const Duration(seconds: 20));
+            .timeout(limit);
       }
     } catch (_) {
       throw ApiException(0, 'network');

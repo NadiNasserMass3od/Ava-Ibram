@@ -318,7 +318,7 @@ function corsHeaders(request, env) {
   if (allow) {
     headers['Access-Control-Allow-Origin'] = allow;
     headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
     headers['Access-Control-Max-Age'] = '86400';
   }
   return headers;
