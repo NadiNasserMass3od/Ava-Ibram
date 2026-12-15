@@ -222,6 +222,163 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
     }
   }
 
+  /// تعديل الافتقاد: الاسم والتواريخ
+  Future<void> _edit(AdminCampaign c) async {
+    final nameCtrl = TextEditingController(text: c.name);
+    var starts = DateTime.tryParse(c.startsOn) ?? DateTime.now();
+    var ends = DateTime.tryParse(c.endsOn) ?? DateTime.now().add(const Duration(days: 30));
+    String? err;
+    var busy = false;
+
+    final res = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          Future<void> submit() async {
+            if (busy) return;
+            if (nameCtrl.text.trim().isEmpty) {
+              setLocal(() => err = 'اكتب اسم الافتقاد');
+              return;
+            }
+            if (ends.isBefore(starts)) {
+              setLocal(() => err = 'تاريخ القفل لازم يكون بعد تاريخ الفتح');
+              return;
+            }
+            setLocal(() {
+              busy = true;
+              err = null;
+            });
+            try {
+              await widget.session.api.patch('/api/admin/campaigns/${c.id}', {
+                'name': nameCtrl.text.trim(),
+                'starts_on': _iso(starts),
+                'ends_on': _iso(ends),
+              });
+              if (ctx.mounted) Navigator.of(ctx).pop(true);
+            } on ApiException catch (e) {
+              setLocal(() {
+                busy = false;
+                err = e.message;
+              });
+            } catch (e) {
+              setLocal(() {
+                busy = false;
+                err = 'حصلت مشكلة: $e';
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('تعديل الافتقاد'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'اسم الافتقاد'),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('من'),
+                    subtitle: Text(formatDate(_iso(starts))),
+                    trailing: const Icon(Icons.event),
+                    onTap: () async {
+                      final d = await _pickDate(starts, 'تاريخ الفتح');
+                      if (d != null) setLocal(() => starts = d);
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('لـ'),
+                    subtitle: Text(formatDate(_iso(ends))),
+                    trailing: const Icon(Icons.event),
+                    onTap: () async {
+                      final d = await _pickDate(ends, 'تاريخ القفل');
+                      if (d != null) setLocal(() => ends = d);
+                    },
+                  ),
+                  if (err != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(err!, style: TextStyle(color: context.dangerColor, fontSize: AppFontSize.body)),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.of(ctx).pop(),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: busy ? null : submit,
+                child: busy
+                    ? const SizedBox(width: 16, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('احفظ'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    nameCtrl.dispose();
+    if (res == true && mounted) {
+      showInfo(context, 'الافتقاد اتعدّل');
+      _load();
+    }
+  }
+
+  /// حذف الافتقاد نهائي: بنورّي الأول كل اللي هيتمسح معاه
+  Future<void> _delete(AdminCampaign c) async {
+    Map<String, dynamic> preview;
+    try {
+      final res = await widget.session.api.get('/api/admin/campaigns/${c.id}/delete-preview');
+      preview = (res['preview'] as Map?)?.cast<String, dynamic>() ?? const {};
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    final places = preview['places'] ?? c.placesTotal;
+    final servants = preview['servants'] ?? 0;
+    final visits = preview['visits'] ?? 0;
+    final people = preview['people'] ?? 0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الافتقاد نهائي؟'),
+        content: Text(
+          'هيتمسح «${c.name}» وكل اللي جواه: '
+          '$places مكان مسند، $servants خادم، $visits افتقاد مسجل، و$people مخدوم اتسجلوا فيه.\n\n'
+          'الحذف نهائي ومش هيرجع تاني.',
+          style: const TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('رجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('احذف نهائي'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.session.api.delete('/api/admin/campaigns/${c.id}');
+      if (!mounted) return;
+      showInfo(context, 'الافتقاد اتحذف');
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -278,6 +435,16 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                                         StatusTag(
                                           label: c.closed ? 'مقفولة' : 'مفتوحة',
                                           color: c.closed ? context.warnColor : context.okColor,
+                                        ),
+                                        PopupMenuButton<String>(
+                                          onSelected: (v) {
+                                            if (v == 'edit') _edit(c);
+                                            if (v == 'delete') _delete(c);
+                                          },
+                                          itemBuilder: (context) => const [
+                                            PopupMenuItem(value: 'edit', child: Text('تعديل الافتقاد')),
+                                            PopupMenuItem(value: 'delete', child: Text('حذف الافتقاد')),
+                                          ],
                                         ),
                                       ],
                                     ),

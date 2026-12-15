@@ -64,17 +64,6 @@ class ServantDetailScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppSpace.m),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.home_work_outlined, color: context.brandColor),
-              title: const Text('الأماكن المسندة'),
-              trailing: Text(
-                '${row.assignments}',
-                style: AppText.numberSmall.copyWith(color: context.brandColor),
-              ),
-            ),
-          ),
         ],
       ),
     );

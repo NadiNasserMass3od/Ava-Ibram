@@ -312,6 +312,60 @@ export async function extendCampaign(sql, campaignId, newEndsOn, branchId) {
   return rows[0] ?? null;
 }
 
+// تعديل الافتقاد: الاسم والتواريخ (مدّ أو تقصير) — الأمين على فرعه وقسمه بس
+export async function updateCampaign(sql, { campaignId, branchId, section = null, name, startsOn, endsOn }) {
+  const rows = await sql`
+    update campaigns c
+       set name = ${name},
+           starts_on = ${startsOn}::date,
+           ends_on = ${endsOn}::date
+     where c.id = ${campaignId}::uuid
+       and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+       and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
+    returning id, name, starts_on, ends_on, status
+  `;
+  return rows[0] ?? null;
+}
+
+// اللي هيتمسح مع الافتقاد: الإسناد، الزيارات، والنفر اللي اتسجلوا فيها
+export async function campaignDeletePreview(sql, { campaignId, branchId, section = null }) {
+  const rows = await sql`
+    select c.id, c.name, c.starts_on, c.ends_on, c.status,
+           (select count(*) from assignments a where a.campaign_id = c.id)::int as assignments,
+           (select count(distinct a.place_id) from assignments a where a.campaign_id = c.id)::int as places,
+           (select count(distinct a.servant_id) from assignments a where a.campaign_id = c.id)::int as servants,
+           (select count(*) from visits v where v.campaign_id = c.id)::int as visits,
+           (select count(*) from visit_people vp
+              join visits v on v.id = vp.visit_id
+             where v.campaign_id = c.id)::int as people
+    from campaigns c
+    where c.id = ${campaignId}::uuid
+      and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
+  `;
+  return rows[0] ?? null;
+}
+
+// حذف الافتقاد نهائي: الزيارات والإسناد بيتشالوا معاه (visit_people بتمشي ورا الزيارة)
+export async function deleteCampaign(sql, { campaignId, branchId, section = null }) {
+  const rows = await sql`
+    with target as (
+      select c.id from campaigns c
+       where c.id = ${campaignId}::uuid
+         and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
+         and (${section}::text is null or coalesce(c.section, 'boys') = ${section})
+    ),
+    d_visits as (delete from visits where campaign_id in (select id from target) returning 1),
+    d_assign as (delete from assignments where campaign_id in (select id from target) returning 1),
+    d_campaign as (delete from campaigns where id in (select id from target) returning id, name)
+    select (select count(*) from d_campaign)::int as deleted,
+           (select count(*) from d_assign)::int as assignments,
+           (select count(*) from d_visits)::int as visits,
+           (select name from d_campaign limit 1) as name
+  `;
+  return rows[0] ?? null;
+}
+
 export async function getCampaign(sql, campaignId, branchId, section = null) {
   const rows = await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status, c.branch_id
@@ -967,6 +1021,35 @@ export async function branchDeletePreview(sql, branchId) {
 // الحذف النهائي: حسابات الخدام والأمناء على الفرع بتتمسح،
 // وبعدها الفرع نفسه، وكل اللي عليه بيمسح معاه (cascade).
 // حساب المالك مايتلمسش: الفرع بيفضل يتحذف وحسابه يبقى من غير فرع.
+// ريست الخدمة: اللي هيتمسح دلوقتي — المخدومين، المسؤولين عن الأماكن، الافتقادات، الزيارات
+export async function resetPreview(sql) {
+  const rows = await sql`
+    select (select count(*) from people)::int as people,
+           (select count(*) from place_servants)::int as place_servants,
+           (select count(*) from campaigns)::int as campaigns,
+           (select count(*) from visits)::int as visits,
+           (select count(*) from assignments)::int as assignments
+  `;
+  return rows[0] ?? null;
+}
+
+// الريست نفسه: الفروع والخدام والأماكن بتفضل، والمخدومين والإسناد والافتقادات والزيارات بتتمسح
+export async function resetServiceData(sql) {
+  const rows = await sql`
+    with d_visits as (delete from visits returning 1),
+         d_assign as (delete from assignments returning 1),
+         d_campaigns as (delete from campaigns returning 1),
+         d_place_servants as (delete from place_servants returning 1),
+         d_people as (delete from people returning 1)
+    select (select count(*) from d_people)::int as people,
+           (select count(*) from d_place_servants)::int as place_servants,
+           (select count(*) from d_campaigns)::int as campaigns,
+           (select count(*) from d_visits)::int as visits,
+           (select count(*) from d_assign)::int as assignments
+  `;
+  return rows[0] ?? null;
+}
+
 export async function deleteBranch(sql, branchId) {
   // الحسابات والفرع في معاملة واحدة لو الدريفر بيدعمها (Neon بيدعمها)،
   // وإلا بننفذهم ورا بعض زي ما هما.

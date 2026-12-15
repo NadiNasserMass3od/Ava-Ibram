@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -146,6 +147,128 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     }
   }
 
+  /// ريست الخدمة: تحذير أحمر + عدد كل حاجة + كلمة سر المالك
+  Future<void> _reset() async {
+    Map<String, dynamic> preview;
+    try {
+      final res = await widget.session.api.get('/api/owner/reset-preview');
+      preview = (res['preview'] as Map?)?.cast<String, dynamic>() ?? const {};
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    final people = preview['people'] ?? 0;
+    final placeServants = preview['place_servants'] ?? 0;
+    final campaigns = preview['campaigns'] ?? 0;
+    final visits = preview['visits'] ?? 0;
+
+    final passCtrl = TextEditingController();
+    String? err;
+    var busy = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          Future<void> submit() async {
+            if (busy) return;
+            if (passCtrl.text.isEmpty) {
+              setLocal(() => err = 'اكتب كلمة سر المالك');
+              return;
+            }
+            setLocal(() {
+              busy = true;
+              err = null;
+            });
+            try {
+              await widget.session.api.post('/api/owner/reset', {'password': passCtrl.text});
+              if (ctx.mounted) Navigator.of(ctx).pop(true);
+            } on ApiException catch (e) {
+              setLocal(() {
+                busy = false;
+                err = e.message;
+              });
+            } catch (e) {
+              setLocal(() {
+                busy = false;
+                err = 'حصلت مشكلة: $e';
+              });
+            }
+          }
+
+          final danger = Theme.of(ctx).colorScheme.error;
+          return AlertDialog(
+            title: const Text('ريست الخدمة'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: danger.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: danger.withValues(alpha: 0.4)),
+                    ),
+                    child: Text(
+                      'تحذير: ده مش هيرجع تاني.\nهيتمسح:',
+                      style: TextStyle(color: danger, fontWeight: FontWeight.bold, height: 1.6),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '$people مخدوم\n'
+                    '$placeServants مسؤول مكان\n'
+                    '$campaigns افتقاد\n'
+                    '$visits زيارة',
+                    style: const TextStyle(height: 1.8),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'هيفضل زي ما هو: الفروع، أمناء الفروع والخدام، والأماكن نفسها.',
+                    style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText, height: 1.6),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'كلمة سر المالك'),
+                  ),
+                  if (err != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(err!, style: TextStyle(color: danger, fontSize: AppFontSize.body)),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.of(ctx).pop(false),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: danger),
+                onPressed: busy ? null : submit,
+                child: busy
+                    ? const SizedBox(width: 16, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('امسح'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    passCtrl.dispose();
+    if (ok == true && mounted) {
+      showInfo(context, 'الخدمة اترجعت من الأول');
+      _load();
+    }
+  }
+
   Future<void> _openAdmins(BranchSummary branch) async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => BranchAdminsScreen(session: widget.session, branch: branch)),
@@ -224,6 +347,19 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                               onAdmins: () => _openAdmins(b),
                               onDelete: () => _deleteBranch(b),
                             )),
+                      const SizedBox(height: 12),
+                      Card(
+                        child: ListTile(
+                          leading: Icon(Icons.restart_alt, color: context.dangerColor),
+                          title: const Text('ريست', style: TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: const Text(
+                            'يمسح المخدومين والمسؤولين عن الأماكن والافتقادات والزيارات. الفروع والخدام والأماكن بتفضل.',
+                            style: TextStyle(height: 1.5),
+                          ),
+                          trailing: const Icon(Icons.chevron_left),
+                          onTap: _reset,
+                        ),
+                      ),
                     ],
                   ),
       ),

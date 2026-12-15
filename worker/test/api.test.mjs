@@ -1118,3 +1118,163 @@ test('حذف الفرع: مالك بس، وبكلمة السر، وبيعدّد 
   const me = await call('/api/me', { token: owner.token });
   assert.equal(me.status, 200);
 });
+
+test('الافتقاد: تعديل الاسم والتواريخ، وحذف نهائي بيعدّد اللي هيتمسح', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  const mina = await login('mina', 'Mina@2026');
+
+  // الخادم العادي مايقدرش يعدل ولا يحذف
+  const forbidden = await call(`/api/admin/campaigns/${CAMPAIGN}`, {
+    method: 'PATCH',
+    token: mina.token,
+    body: { name: 'خلاص', starts_on: '2026-12-01', ends_on: '2026-12-31' },
+  });
+  assert.equal(forbidden.status, 403);
+
+  // تعديل الاسم والتواريخ
+  const edited = await call(`/api/admin/campaigns/${CAMPAIGN}`, {
+    method: 'PATCH',
+    token: admin.token,
+    body: { name: 'افتقاد ديسمبر المعدّل', starts_on: '2026-12-10', ends_on: '2027-01-20' },
+  });
+  assert.equal(edited.status, 200, edited.text);
+  assert.equal(edited.body.campaign.name, 'افتقاد ديسمبر المعدّل');
+  assert.equal(edited.body.campaign.starts_on, '2026-12-10');
+  assert.equal(edited.body.campaign.ends_on, '2027-01-20');
+
+  // تواريخ مقلوبة تترفض
+  const bad = await call(`/api/admin/campaigns/${CAMPAIGN}`, {
+    method: 'PATCH',
+    token: admin.token,
+    body: { name: 'مقلوب', starts_on: '2027-02-01', ends_on: '2027-01-01' },
+  });
+  assert.equal(bad.status, 400);
+
+  // اسم فاضي يترفض
+  const noName = await call(`/api/admin/campaigns/${CAMPAIGN}`, {
+    method: 'PATCH',
+    token: admin.token,
+    body: { name: '   ', starts_on: '2026-12-10', ends_on: '2027-01-20' },
+  });
+  assert.equal(noName.status, 400);
+
+  // تسجيل افتقاد عشان يبقى فيه حاجة تتحذف معاه
+  const visit = await call('/api/visits', {
+    method: 'POST',
+    token: mina.token,
+    now: new Date('2026-12-20T10:00:00Z'),
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'del-campaign-1', present_person_ids: [PERSON(1)] },
+  });
+  assert.equal(visit.status, 200, visit.text);
+
+  const preview = await call(`/api/admin/campaigns/${CAMPAIGN}/delete-preview`, { token: admin.token });
+  assert.equal(preview.status, 200);
+  assert.ok(preview.body.preview.places >= 1);
+  assert.ok(preview.body.preview.visits >= 1);
+
+  const deleted = await call(`/api/admin/campaigns/${CAMPAIGN}`, { method: 'DELETE', token: admin.token });
+  assert.equal(deleted.status, 200, deleted.text);
+  assert.equal(deleted.body.deleted.deleted, 1);
+
+  const rows = await sql`select count(*)::int as n from campaigns where id = ${CAMPAIGN}::uuid`;
+  assert.equal(rows[0].n, 0);
+  const leftVisits = await sql`select count(*)::int as n from visits where campaign_id = ${CAMPAIGN}::uuid`;
+  assert.equal(leftVisits[0].n, 0);
+  const leftAssign = await sql`select count(*)::int as n from assignments where campaign_id = ${CAMPAIGN}::uuid`;
+  assert.equal(leftAssign[0].n, 0);
+  // المخدومين والأماكن نفسها مش بتتمسح مع الافتقاد
+  const places = await sql`select count(*)::int as n from places`;
+  assert.ok(places[0].n >= 1);
+
+  // حذف تاني بيرجع 404
+  const again = await call(`/api/admin/campaigns/${CAMPAIGN}`, { method: 'DELETE', token: admin.token });
+  assert.equal(again.status, 404);
+});
+
+test('ريست المالك: بيمسح المخدومين والمسؤولين عن الأماكن والافتقادات والزيارات، وبيسيب الفروع والخدام والأماكن', async () => {
+  const salt = randomSalt();
+  const hash = await hashPassword('Owner@2026', salt);
+  await sql`
+    insert into servants (name, role, username, password_hash, password_salt, password_iterations, must_change_password)
+    values ('نادي ناصر مسعود', 'owner', 'owner2', ${hash}, ${salt}, 100000, false)
+  `;
+  const owner = await login('owner2', 'Owner@2026');
+  const admin = await login('admin', 'Admin@2026');
+  const mina = await login('mina', 'Mina@2026');
+
+  // زيارة عشان يبقى فيه حاجة تتمسح
+  const visit = await call('/api/visits', {
+    method: 'POST',
+    token: mina.token,
+    now: new Date('2026-12-16T10:00:00Z'),
+    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'reset-1', present_person_ids: [] },
+  });
+  assert.equal(visit.status, 200, visit.text);
+
+  const before = await sql`
+    select (select count(*) from people)::int as people,
+           (select count(*) from campaigns)::int as campaigns,
+           (select count(*) from visits)::int as visits,
+           (select count(*) from servants)::int as servants,
+           (select count(*) from places)::int as places,
+           (select count(*) from branches)::int as branches
+  `;
+  assert.ok(before[0].people > 0);
+
+  // الأمين مايقدرش
+  const byAdmin = await call('/api/owner/reset', {
+    method: 'POST',
+    token: admin.token,
+    body: { password: 'Admin@2026' },
+  });
+  assert.equal(byAdmin.status, 403);
+
+  const preview = await call('/api/owner/reset-preview', { token: owner.token });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.preview.people, before[0].people);
+  assert.equal(preview.body.preview.campaigns, before[0].campaigns);
+  assert.equal(preview.body.preview.visits, before[0].visits);
+
+  // كلمة سر غلط
+  const bad = await call('/api/owner/reset', {
+    method: 'POST',
+    token: owner.token,
+    body: { password: 'غلط' },
+  });
+  assert.equal(bad.status, 401);
+  const untouched = await sql`select count(*)::int as n from people`;
+  assert.equal(untouched[0].n, before[0].people);
+
+  // الريست الصح
+  const done = await call('/api/owner/reset', {
+    method: 'POST',
+    token: owner.token,
+    body: { password: 'Owner@2026' },
+  });
+  assert.equal(done.status, 200, done.text);
+  assert.equal(done.body.removed.people, before[0].people);
+
+  const after = await sql`
+    select (select count(*) from people)::int as people,
+           (select count(*) from campaigns)::int as campaigns,
+           (select count(*) from visits)::int as visits,
+           (select count(*) from place_servants)::int as place_servants,
+           (select count(*) from assignments)::int as assignments,
+           (select count(*) from servants)::int as servants,
+           (select count(*) from places)::int as places,
+           (select count(*) from branches)::int as branches
+  `;
+  assert.equal(after[0].people, 0);
+  assert.equal(after[0].campaigns, 0);
+  assert.equal(after[0].visits, 0);
+  assert.equal(after[0].place_servants, 0);
+  assert.equal(after[0].assignments, 0);
+  // الفروع والخدام والأماكن زي ما هي
+  assert.equal(after[0].servants, before[0].servants);
+  assert.equal(after[0].places, before[0].places);
+  assert.equal(after[0].branches, before[0].branches);
+
+  // الخادم لسه بيدخل عادي
+  const stillIn = await call('/api/me', { token: mina.token });
+  assert.equal(stillIn.status, 200);
+});

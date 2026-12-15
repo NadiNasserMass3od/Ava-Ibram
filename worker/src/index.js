@@ -176,6 +176,29 @@ export async function handle(request, env, sql, now = new Date()) {
       return json({ overview, branches }, 200, cors);
     }
 
+    // ريست الخدمة: المالك بس، وبكلمة سر المالك — الفروع والخدام والأماكن بتفضل
+    if (path === '/api/owner/reset-preview' && request.method === 'GET') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      return json({ preview: await repo.resetPreview(sql) }, 200, cors);
+    }
+
+    if (path === '/api/owner/reset' && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      const body = await readJson(request);
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!password) return json({ error: 'password_required' }, 400, cors);
+      const me = await repo.getServantAuth(sql, user.id);
+      if (!me) return json({ error: 'unauthorized' }, 401, cors);
+      const hash = await hashPassword(
+        password,
+        me.password_salt,
+        Math.min(asInt(me.password_iterations, DEFAULT_ITERATIONS), MAX_ITERATIONS),
+      );
+      if (!timingSafeEqual(hash, me.password_hash)) return json({ error: 'bad_password' }, 401, cors);
+      const removed = await repo.resetServiceData(sql);
+      return json({ removed }, 200, cors);
+    }
+
     if (path === '/api/owner/branches' && request.method === 'GET') {
       if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
       return json({ branches: await repo.listBranchesWithStats(sql) }, 200, cors);
@@ -1138,6 +1161,64 @@ async function adminRoutes(request, sql, user, url, path, cors) {
       200,
       cors,
     );
+  }
+
+  let mc = path.match(/^\/api\/admin\/campaigns\/([^/]+)\/delete-preview$/);
+  if (mc && request.method === 'GET') {
+    if (!isUuid(mc[1])) return json({ error: 'not_found' }, 404, cors);
+    const preview = await repo.campaignDeletePreview(sql, {
+      campaignId: mc[1],
+      branchId: targetBranch(user, url, null) ?? scope,
+      section: targetSection(user, url, null),
+    });
+    if (!preview) return json({ error: 'not_found' }, 404, cors);
+    return json({ preview }, 200, cors);
+  }
+
+  // تعديل الافتقاد: الاسم والتواريخ
+  mc = path.match(/^\/api\/admin\/campaigns\/([^/]+)$/);
+  if (mc && request.method === 'PATCH') {
+    if (!isUuid(mc[1])) return json({ error: 'not_found' }, 404, cors);
+    const body = await readJson(request);
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+    if (!name) return json({ error: 'missing_name' }, 400, cors);
+    const startsOn = typeof body.starts_on === 'string' ? body.starts_on.trim() : '';
+    const endsOn = typeof body.ends_on === 'string' ? body.ends_on.trim() : '';
+    const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+    if (!isDay(startsOn) || !isDay(endsOn)) return json({ error: 'missing_dates' }, 400, cors);
+    if (endsOn < startsOn) return json({ error: 'bad_dates' }, 400, cors);
+    const campaign = await repo.updateCampaign(sql, {
+      campaignId: mc[1],
+      branchId: targetBranch(user, url, body) ?? scope,
+      section: targetSection(user, url, body),
+      name,
+      startsOn,
+      endsOn,
+    });
+    if (!campaign) return json({ error: 'not_found' }, 404, cors);
+    return json(
+      {
+        campaign: {
+          ...campaign,
+          starts_on: dateOnly(campaign.starts_on),
+          ends_on: dateOnly(campaign.ends_on),
+        },
+      },
+      200,
+      cors,
+    );
+  }
+
+  // حذف الافتقاد نهائي بكل اللي جواه
+  if (mc && request.method === 'DELETE') {
+    if (!isUuid(mc[1])) return json({ error: 'not_found' }, 404, cors);
+    const deleted = await repo.deleteCampaign(sql, {
+      campaignId: mc[1],
+      branchId: targetBranch(user, url, null) ?? scope,
+      section: targetSection(user, url, null),
+    });
+    if (!deleted || !deleted.deleted) return json({ error: 'not_found' }, 404, cors);
+    return json({ deleted }, 200, cors);
   }
 
   if (path === '/api/admin/places' && request.method === 'GET') {
