@@ -149,8 +149,8 @@ class ReminderService {
         id: _id,
         title: 'افتقاد لسه',
         body: placesLeft == 1
-            ? 'فاضل مكان واحد في حملة «$campaignName». افتح البرنامج وكمّل.'
-            : 'فاضل $placesLeft أماكن في حملة «$campaignName». افتح البرنامج وكمّل.',
+            ? 'فاضل مكان واحد في افتقاد «$campaignName». افتح البرنامج وكمّل.'
+            : 'فاضل $placesLeft أماكن في افتقاد «$campaignName». افتح البرنامج وكمّل.',
         scheduledDate: when,
         notificationDetails: _details,
         // تقريبي مقصود: مش بنطلب صلاحية exact alarm، والجدولة بتفضل شغالة بعد قفل التطبيق

@@ -30,7 +30,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() => _reminder = settings);
   }
 
-  /// بيجيب الحملة المفتوحة عشان يعرف فاضل كام مكان، وبعدين يظبط التذكير
+  /// بيجيب الافتقاد المفتوحة عشان يعرف فاضل كام مكان، وبعدين يظبط التذكير
   Future<void> _applyReminder(ReminderSettings settings) async {
     await ReminderStore.save(settings);
     if (mounted) setState(() => _reminder = settings);

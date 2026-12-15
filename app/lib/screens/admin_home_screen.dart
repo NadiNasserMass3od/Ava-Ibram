@@ -10,7 +10,7 @@ import 'report_screen.dart';
 import 'admin_servants_screen.dart';
 import 'profile_screen.dart';
 
-/// لوحة أمين الفرع: الخدام والحسابات، الحملات، الإسناد، الأماكن والنفر
+/// لوحة أمين الفرع: الخدام والحسابات، الافتقادات، الإسناد، الأماكن والأفراد
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({super.key, required this.session});
   final Session session;
@@ -37,10 +37,10 @@ class AdminHomeScreen extends StatelessWidget {
             isScrollable: true,
             tabs: [
               Tab(text: 'الخدام'),
-              Tab(text: 'الحملات'),
+              Tab(text: 'الافتقادات'),
               Tab(text: 'الإسناد'),
-              Tab(text: 'الأماكن والنفر'),
-              Tab(text: 'سجل الافتقاد'),
+              Tab(text: 'الأماكن والأفراد'),
+              Tab(text: 'سجل الزيارات'),
               Tab(text: 'الحضور'),
               Tab(text: 'التقرير'),
             ],

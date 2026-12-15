@@ -62,7 +62,7 @@ class _BranchAdminsScreenState extends State<BranchAdminsScreen> {
         title: const Text('شيل المسؤول'),
         content: Text(
           'هيتعطّل حساب «${admin['name']}» ومش هيقدر يدخل تاني.\n'
-          'أماكن الفرع وخدامه وسجل الافتقاد هيفضلوا زي ما هم.',
+          'أماكن الفرع وخدامه وسجل الزيارات هيفضلوا زي ما هم.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('لا')),

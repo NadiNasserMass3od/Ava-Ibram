@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../session.dart';
 import '../ui.dart';
 
-/// سجل الافتقاد: كل الزيارات اللي اتسجلت على الفرع، الأحدث الأول
+/// سجل الزيارات: كل الزيارات اللي اتسجلت على الفرع، الأحدث الأول
 class AdminReportsScreen extends StatefulWidget {
   const AdminReportsScreen({super.key, required this.session});
   final Session session;
@@ -101,7 +101,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'الخادم: ${v['servant_name'] ?? ''} · الحملة: ${v['campaign_name'] ?? ''}',
+                                      'الخادم: ${v['servant_name'] ?? ''} · الافتقاد: ${v['campaign_name'] ?? ''}',
                                       style: const TextStyle(fontSize: 12, color: Colors.black54),
                                     ),
                                     if (present.isNotEmpty) ...[

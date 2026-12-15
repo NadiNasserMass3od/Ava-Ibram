@@ -5,7 +5,7 @@ import '../session.dart';
 import '../ui.dart';
 
 /// الإسناد السنوي: كل مكان ليه خادم أو أكتر، وده بيفضل طول السنة.
-/// الحملة مالهاش علاقة بالإسناد — هي بس اللفة اللي بتتسجل عليها الزيارات.
+/// الافتقاد مالهاش علاقة بالإسناد — هي بس اللفة اللي بتتسجل عليها الزيارات.
 class AdminAssignScreen extends StatefulWidget {
   const AdminAssignScreen({super.key, required this.session});
   final Session session;

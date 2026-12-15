@@ -16,9 +16,9 @@ class ApiException implements Exception {
       case 'password_change_required':
         return 'لازم تغيّر كلمة السر الأول';
       case 'campaign_closed':
-        return 'الحملة اتقفلت، ماينفعش تتسجل زيارة';
+        return 'الافتقاد اتقفلت، ماينفعش تتسجل زيارة';
       case 'campaign_ended':
-        return 'الحملة خلص تاريخها، كلّم أمين الخدمة يمددها';
+        return 'الافتقاد خلص تاريخها، كلّم أمين الخدمة يمددها';
       case 'not_found':
         return 'مفيش بيانات للطلب ده';
       case 'unauthorized':

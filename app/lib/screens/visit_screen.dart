@@ -57,7 +57,7 @@ class _VisitScreenState extends State<VisitScreen> {
         'present_person_ids': _present.toList(),
       });
       if (!mounted) return;
-      showInfo(context, 'الافتقاد اتسجل');
+      showInfo(context, 'اتسجلت الزيارة');
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -73,7 +73,7 @@ class _VisitScreenState extends State<VisitScreen> {
     final people = widget.place.people;
     final allSelected = _present.length == people.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('تسجيل افتقاد')),
+      appBar: AppBar(title: const Text('تسجيل زيارة')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -125,7 +125,7 @@ class _VisitScreenState extends State<VisitScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             child: _busy
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('احفظ الافتقاد'),
+                : const Text('احفظ الزيارة'),
           ),
         ],
       ),

@@ -186,7 +186,7 @@ class PlaceDetail {
   bool get hasLocation => lat != null && lon != null;
   bool get isAssigned => assigned;
 
-  /// التسجيل مفتوح طول ما الحملة مفتوحة وتاريخها ماعدّاش
+  /// التسجيل مفتوح طول ما الافتقاد مفتوحة وتاريخها ماعدّاش
   bool get campaignOpen => campaignStatus == 'open' && !campaignEnded;
 
   factory PlaceDetail.fromJson(Map<String, dynamic> j) {
@@ -344,7 +344,7 @@ class ServantRow {
       );
 }
 
-/// حملة زي ما شاشة الأمين بتشوفها (كل حملات الفرع)
+/// افتقاد زي ما شاشة الأمين بتشوفها (كل افتقادات الفرع)
 class AdminCampaign {
   AdminCampaign({
     required this.id,

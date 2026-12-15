@@ -140,12 +140,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 const Icon(Icons.inbox_outlined, size: 36, color: Colors.black38),
                                 const SizedBox(height: 8),
-                                const Text('مفيش حملة مفتوحة عليك دلوقتي', style: TextStyle(fontWeight: FontWeight.bold)),
+                                const Text('مفيش افتقاد مفتوح دلوقتي', style: TextStyle(fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 4),
                                 Text(
                                   user.isAdmin
-                                      ? 'افتح حملة من شاشة الأمين ووزّع الأماكن على الخدام.'
-                                      : 'لما أمين الخدمة يفتح حملة ويسندلك أماكن، هتلاقيها هنا.',
+                                      ? 'افتح افتقاد من شاشة الإدارة ووزّع الأماكن على الخدام.'
+                                      : 'لما أمين الفرع يفتح افتقاد ويسندلك أماكن، هتلاقيها هنا.',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: Colors.black54, fontSize: 13),
                                 ),

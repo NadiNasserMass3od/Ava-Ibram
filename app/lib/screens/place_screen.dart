@@ -97,7 +97,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     );
   }
 
-  /// الخريطة بتتفتح بالإحداثيات بس، من غير اسم المكان ولا أرقام النفر
+  /// الخريطة بتتفتح بالإحداثيات بس، من غير اسم المكان ولا أرقام الأفراد
   Future<void> _openMap() async {
     final p = _place;
     if (p == null || !p.hasLocation) return;
@@ -145,7 +145,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   onPressed: _openVisit,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   icon: const Icon(Icons.fact_check_outlined),
-                  label: const Text('سجّل افتقاد'),
+                  label: const Text('سجّل زيارة'),
                 ),
               ),
             )
@@ -247,7 +247,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'آخر افتقاد: ${formatDateTime(p.lastVisit!.visitedAt)}',
+                    'آخر زيارة: ${formatDateTime(p.lastVisit!.visitedAt)}',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   if (p.lastVisit!.present.isNotEmpty)
@@ -268,9 +268,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
         Row(
           children: [
             const Expanded(
-              child: Text('النفر', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              child: Text('الأفراد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             ),
-            Text('${p.people.length} نفر', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text('أفراد ${p.people.length}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           ],
         ),
         const SizedBox(height: 8),

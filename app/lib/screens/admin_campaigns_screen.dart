@@ -5,7 +5,7 @@ import '../models.dart';
 import '../session.dart';
 import '../ui.dart';
 
-/// الحملات: فتح حملة بتاريخ فتح وقفل، مدّ التاريخ، قفل الحملة
+/// الافتقادات: فتح افتقاد بتاريخ فتح وقفل، مدّ التاريخ، قفل الافتقاد
 class AdminCampaignsScreen extends StatefulWidget {
   const AdminCampaignsScreen({super.key, required this.session});
   final Session session;
@@ -75,7 +75,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
           Future<void> submit() async {
             if (busy) return;
             if (nameCtrl.text.trim().isEmpty) {
-              setLocal(() => err = 'اكتب اسم الحملة');
+              setLocal(() => err = 'اكتب اسم الافتقاد');
               return;
             }
             setLocal(() {
@@ -103,7 +103,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
           }
 
           return AlertDialog(
-            title: const Text('حملة جديدة'),
+            title: const Text('افتقاد جديد'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -111,7 +111,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'اسم الحملة', hintText: 'مثال: افتقاد ديسمبر'),
+                    decoration: const InputDecoration(labelText: 'اسم الافتقاد', hintText: 'مثال: افتقاد ديسمبر'),
                   ),
                   const SizedBox(height: 8),
                   ListTile(
@@ -151,7 +151,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                 onPressed: busy ? null : submit,
                 child: busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('افتح الحملة'),
+                    : const Text('افتح الافتقاد'),
               ),
             ],
           );
@@ -161,19 +161,19 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
 
     nameCtrl.dispose();
     if (res == true && mounted) {
-      showInfo(context, 'اتفتحت الحملة');
+      showInfo(context, 'اتفتحت الافتقاد');
       _load();
     }
   }
 
   Future<void> _extend(AdminCampaign c) async {
     final current = DateTime.tryParse(c.endsOn) ?? DateTime.now();
-    final picked = await _pickDate(current.add(const Duration(days: 7)), 'قفل الحملة على إمتى؟');
+    final picked = await _pickDate(current.add(const Duration(days: 7)), 'قفل الافتقاد على إمتى؟');
     if (picked == null || !mounted) return;
     try {
       await widget.session.api.post('/api/campaigns/${c.id}/extend', {'ends_on': _iso(picked)});
       if (!mounted) return;
-      showInfo(context, 'اتمدّت الحملة لـ${formatDate(_iso(picked))}');
+      showInfo(context, 'اتمدّت الافتقاد لـ${formatDate(_iso(picked))}');
       _load();
     } catch (e) {
       if (mounted) showError(context, e);
@@ -184,7 +184,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('قفل الحملة'),
+        title: const Text('قفل الافتقاد'),
         content: Text('هتقفل «${c.name}» ومش هينفع يتسجل فيها زيارات جديدة. الزيارات القديمة هتفضل زي ما هي.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('لا')),
@@ -196,7 +196,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
     try {
       await widget.session.api.post('/api/campaigns/${c.id}/close', {});
       if (!mounted) return;
-      showInfo(context, 'اتقفلت الحملة');
+      showInfo(context, 'اتقفلت الافتقاد');
       _load();
     } catch (e) {
       if (mounted) showError(context, e);
@@ -220,7 +220,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                             Icon(Icons.campaign_outlined, size: 40, color: Colors.black38),
                             SizedBox(height: 8),
                             Text(
-                              'مفيش حملات على الفرع.\nاضغط + وافتح حملة بتاريخ فتح وقفل.',
+                              'مفيش افتقادات على الفرع.\nاضغط + وافتح افتقاد بتاريخ بداية ونهاية.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Colors.black54),
                             ),
@@ -304,7 +304,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         icon: const Icon(Icons.add),
-        label: const Text('حملة جديدة'),
+        label: const Text('افتقاد جديد'),
       ),
     );
   }
