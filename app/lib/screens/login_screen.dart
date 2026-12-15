@@ -68,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Text(
                     'دخول الخدام',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.black54),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.mutedText),
                   ),
                   const SizedBox(height: 28),
                   TextField(
@@ -110,10 +110,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         : const Text('دخول'),
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'الحساب بيعمله أمين الخدمة. لو نسيت كلمة السر، كلّمه يعملك واحدة مؤقتة.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.black45),
+                    style: TextStyle(fontSize: 12, color: context.faintText),
                   ),
                 ],
               ),

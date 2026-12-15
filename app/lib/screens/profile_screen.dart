@@ -179,15 +179,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 12),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text('تثبيت التطبيق على الآيفون', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   SizedBox(height: 6),
                   Text(
                     'افتح الموقع في Safari، اضغط زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».',
-                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                    style: TextStyle(fontSize: 12, color: context.mutedText),
                   ),
                 ],
               ),

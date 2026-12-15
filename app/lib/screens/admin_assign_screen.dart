@@ -94,13 +94,13 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return ErrorView(error: _error!, onRetry: _load);
     if (_places.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
             'مفيش أماكن على الفرع.\nضيف الأماكن الأول من تبويب الأماكن.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54),
+            style: TextStyle(color: context.mutedText),
           ),
         ),
       );
@@ -112,11 +112,11 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
         itemCount: _places.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
-            return const Padding(
+            return Padding(
               padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
               child: Text(
                 'الإسناد بيفضل طول السنة. اضغط على المكان واختار المسؤولين عنه.',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: 12, color: context.mutedText),
               ),
             );
           }

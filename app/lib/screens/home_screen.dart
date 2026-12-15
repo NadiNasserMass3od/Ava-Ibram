@@ -108,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         user.isAdmin ? '${user.roleLabel} — ${user.branchName}' : '${user.roleLabel} — ${user.branchName}',
-                        style: const TextStyle(color: Colors.black54, fontSize: 13),
+                        style: TextStyle(color: context.mutedText, fontSize: 13),
                       ),
                       const SizedBox(height: 16),
                       Card(
@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: const EdgeInsets.all(20),
                             child: Column(
                               children: [
-                                const Icon(Icons.inbox_outlined, size: 36, color: Colors.black38),
+                                Icon(Icons.inbox_outlined, size: 36, color: context.faintText),
                                 const SizedBox(height: 8),
                                 const Text('مفيش افتقاد مفتوح دلوقتي', style: TextStyle(fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 4),
@@ -147,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? 'افتح افتقاد من شاشة الإدارة ووزّع الأماكن على الخدام.'
                                       : 'لما أمين الفرع يفتح افتقاد ويسندلك أماكن، هتلاقيها هنا.',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(color: Colors.black54, fontSize: 13),
+                                  style: TextStyle(color: context.mutedText, fontSize: 13),
                                 ),
                               ],
                             ),
@@ -210,7 +210,7 @@ class _CampaignCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'من ${formatDate(c.startsOn)} لـ ${formatDate(c.endsOn)}',
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: TextStyle(color: context.mutedText, fontSize: 13),
             ),
             const SizedBox(height: 16),
             Row(
@@ -227,13 +227,13 @@ class _CampaignCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: (c.percent / 100).clamp(0.0, 1.0),
                 minHeight: 10,
-                backgroundColor: Colors.black12,
+                backgroundColor: context.hairline,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               'خلصت ${c.placesDone} من ${c.placesTotal} (${c.percent}٪)',
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
             const SizedBox(height: 12),
             FilledButton.tonal(
@@ -258,7 +258,7 @@ class _Stat extends StatelessWidget {
       child: Column(
         children: [
           Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          Text(label, style: TextStyle(fontSize: 11, color: context.mutedText)),
         ],
       ),
     );

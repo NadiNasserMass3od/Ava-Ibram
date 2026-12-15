@@ -206,22 +206,22 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: _rows.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
-                          children: const [
+                          padding: EdgeInsets.all(24),
+                          children: [
                             SizedBox(height: 60),
-                            Icon(Icons.people_outline, size: 40, color: Colors.black38),
+                            Icon(Icons.people_outline, size: 40, color: context.faintText),
                             SizedBox(height: 8),
                             Text(
                               'مفيش خدام على الفرع لسه.\nاضغط + واعمل أول حساب.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: TextStyle(color: context.mutedText),
                             ),
                           ],
                         )

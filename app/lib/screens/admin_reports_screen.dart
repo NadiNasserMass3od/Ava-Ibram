@@ -49,22 +49,22 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: _rows.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
-                          children: const [
+                          padding: EdgeInsets.all(24),
+                          children: [
                             SizedBox(height: 60),
-                            Icon(Icons.history, size: 40, color: Colors.black38),
+                            Icon(Icons.history, size: 40, color: context.faintText),
                             SizedBox(height: 8),
                             Text(
                               'مفيش زيارات متسجلة لسه.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: TextStyle(color: context.mutedText),
                             ),
                           ],
                         )
@@ -95,14 +95,14 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                         ),
                                         Text(
                                           formatDateTime(v['visited_at'] as String?),
-                                          style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                          style: TextStyle(fontSize: 11, color: context.mutedText),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'الخادم: ${v['servant_name'] ?? ''} · الافتقاد: ${v['campaign_name'] ?? ''}',
-                                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                      style: TextStyle(fontSize: 12, color: context.mutedText),
                                     ),
                                     if (present.isNotEmpty) ...[
                                       const SizedBox(height: 4),

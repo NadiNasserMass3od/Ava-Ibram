@@ -140,22 +140,22 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     if (_openDay != null) return _buildDay();
     return Scaffold(
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _loadDays)
               : RefreshIndicator(
                   onRefresh: _loadDays,
                   child: _days.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
-                          children: const [
+                          padding: EdgeInsets.all(24),
+                          children: [
                             SizedBox(height: 60),
-                            Icon(Icons.event_note_outlined, size: 40, color: Colors.black38),
+                            Icon(Icons.event_note_outlined, size: 40, color: context.faintText),
                             SizedBox(height: 8),
                             Text(
                               'مفيش أيام حضور لسه.\nاضغط + وسجّل أول يوم.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: TextStyle(color: context.mutedText),
                             ),
                           ],
                         )
@@ -205,13 +205,13 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
       body: _loadingDay
           ? const Center(child: CircularProgressIndicator())
           : _rows.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
                       'مفيش خدام على الفرع لسه.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: context.mutedText),
                     ),
                   ),
                 )

@@ -119,23 +119,23 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                       Text('الفروع', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       if (_branches.isEmpty)
                         Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(20),
+                            padding: EdgeInsets.all(20),
                             child: Column(
-                              children: const [
-                                Icon(Icons.account_tree_outlined, size: 36, color: Colors.black38),
+                              children: [
+                                Icon(Icons.account_tree_outlined, size: 36, color: context.faintText),
                                 SizedBox(height: 8),
                                 Text('مفيش فروع لسه', style: TextStyle(fontWeight: FontWeight.bold)),
                                 SizedBox(height: 4),
                                 Text(
                                   'ابدأ بزرار «فرع جديد»، وبعدها عيّن مسؤول للفرع.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                                  style: TextStyle(fontSize: 13, color: context.mutedText),
                                 ),
                               ],
                             ),
@@ -161,7 +161,7 @@ class _Stat extends StatelessWidget {
       child: Column(
         children: [
           Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          Text(label, style: TextStyle(fontSize: 11, color: context.mutedText)),
         ],
       ),
     );
@@ -196,7 +196,7 @@ class _BranchCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   'المسؤول عن الفرع: ${branch.responsibleName}',
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: context.mutedText),
                 ),
               ),
             const SizedBox(height: 10),
@@ -254,7 +254,7 @@ class _MiniStat extends StatelessWidget {
       child: Column(
         children: [
           Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+          Text(label, style: TextStyle(fontSize: 10, color: context.mutedText)),
         ],
       ),
     );

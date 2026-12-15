@@ -73,11 +73,11 @@ class _SetAdminScreenState extends State<SetAdminScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(widget.branch.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
               'الفرع ممكن يكون ليه أكتر من مسؤول، وكل واحد بيدخل بحسابه.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
           ),
           const SizedBox(height: 16),

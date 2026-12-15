@@ -57,20 +57,20 @@ class _PlacesScreenState extends State<PlacesScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? Center(child: CircularProgressIndicator())
             : _error != null
                 ? ErrorView(error: _error!, onRetry: _load)
                 : _places.isEmpty
                     ? ListView(
-                        padding: const EdgeInsets.all(24),
-                        children: const [
+                        padding: EdgeInsets.all(24),
+                        children: [
                           SizedBox(height: 80),
-                          Icon(Icons.location_off_outlined, size: 40, color: Colors.black38),
+                          Icon(Icons.location_off_outlined, size: 40, color: context.faintText),
                           SizedBox(height: 12),
                           Text(
                             'مفيش أماكن مسندة ليك لسه',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.black54),
+                            style: TextStyle(color: context.mutedText),
                           ),
                         ],
                       )

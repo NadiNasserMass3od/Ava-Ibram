@@ -200,7 +200,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(place.address, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text(place.address, style: TextStyle(fontSize: 12, color: context.mutedText)),
                   TextField(
                     controller: nameCtrl,
                     decoration: const InputDecoration(labelText: 'الاسم'),
@@ -262,22 +262,22 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: _rows.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
-                          children: const [
+                          padding: EdgeInsets.all(24),
+                          children: [
                             SizedBox(height: 60),
-                            Icon(Icons.home_work_outlined, size: 40, color: Colors.black38),
+                            Icon(Icons.home_work_outlined, size: 40, color: context.faintText),
                             SizedBox(height: 8),
                             Text(
                               'مفيش أماكن على الفرع.\nاضغط + وضيف أول مكان.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: TextStyle(color: context.mutedText),
                             ),
                           ],
                         )

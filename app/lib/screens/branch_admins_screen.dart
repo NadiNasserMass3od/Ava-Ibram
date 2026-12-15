@@ -88,25 +88,25 @@ class _BranchAdminsScreenState extends State<BranchAdminsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('أضف مسؤول'),
+        label: Text('أضف مسؤول'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: _admins.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
-                          children: const [
+                          padding: EdgeInsets.all(24),
+                          children: [
                             SizedBox(height: 60),
-                            Icon(Icons.person_off_outlined, size: 40, color: Colors.black38),
+                            Icon(Icons.person_off_outlined, size: 40, color: context.faintText),
                             SizedBox(height: 8),
                             Text(
                               'الفرع مفيش عليه مسؤول.\nضيف مسؤول من الزرار تحت.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: TextStyle(color: context.mutedText),
                             ),
                           ],
                         )

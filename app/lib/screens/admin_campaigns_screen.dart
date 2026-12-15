@@ -207,22 +207,22 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: _rows.isEmpty
                       ? ListView(
-                          padding: const EdgeInsets.all(24),
-                          children: const [
+                          padding: EdgeInsets.all(24),
+                          children: [
                             SizedBox(height: 60),
-                            Icon(Icons.campaign_outlined, size: 40, color: Colors.black38),
+                            Icon(Icons.campaign_outlined, size: 40, color: context.faintText),
                             SizedBox(height: 8),
                             Text(
                               'مفيش افتقادات على الفرع.\nاضغط + وافتح افتقاد بتاريخ بداية ونهاية.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: TextStyle(color: context.mutedText),
                             ),
                           ],
                         )
@@ -260,7 +260,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'من ${formatDate(c.startsOn)} لـ ${formatDate(c.endsOn)}',
-                                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                      style: TextStyle(fontSize: 12, color: context.mutedText),
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
@@ -273,7 +273,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                                       child: LinearProgressIndicator(
                                         value: (c.percent / 100).clamp(0.0, 1.0),
                                         minHeight: 8,
-                                        backgroundColor: Colors.black12,
+                                        backgroundColor: context.hairline,
                                       ),
                                     ),
                                     if (!c.closed) ...[

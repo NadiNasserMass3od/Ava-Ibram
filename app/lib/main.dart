@@ -14,11 +14,11 @@ Future<void> main() async {
   final session = await Session.load();
   // التذكير المحلي على أندرويد؛ على الويب والآيفون بيرجع فوراً من غير حاجة
   await ReminderService.init();
-  runApp(AnbaApp(session: session));
+  runApp(AppRoot(session: session));
 }
 
-class AnbaApp extends StatelessWidget {
-  const AnbaApp({super.key, required this.session});
+class AppRoot extends StatelessWidget {
+  const AppRoot({super.key, required this.session});
 
   final Session session;
 

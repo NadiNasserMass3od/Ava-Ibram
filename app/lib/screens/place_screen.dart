@@ -170,11 +170,11 @@ class _PlaceScreenState extends State<PlaceScreen> {
                     if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                     if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
                   ].join(' — '),
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
+                  style: TextStyle(color: context.mutedText, fontSize: 13),
                 ),
                 if (p.notes != null && p.notes!.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text('ملاحظة: ${p.notes}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text('ملاحظة: ${p.notes}', style: TextStyle(fontSize: 12, color: context.mutedText)),
                 ],
                 const SizedBox(height: 12),
                 Row(
@@ -187,7 +187,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                         p.hasLocation
                             ? 'الموقع محفوظ${p.accuracyM != null ? ' (دقة ${p.accuracyM!.toStringAsFixed(0)} م)' : ''}'
                             : 'الموقع لسه ماتحفظش',
-                        style: const TextStyle(fontSize: 12, color: Colors.black54),
+                        style: TextStyle(fontSize: 12, color: context.mutedText),
                       ),
                     ),
                   ],
@@ -224,13 +224,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 ],
                 if (p.companions != null && p.companions!.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text('معاك على المكان: ${p.companions}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text('معاك على المكان: ${p.companions}', style: TextStyle(fontSize: 12, color: context.mutedText)),
                 ],
                 if (!p.isAssigned) ...[
                   const SizedBox(height: 10),
                   Text(
                     p.servantName == null ? 'المكان ده مش مسند لحد.' : 'المسؤول عن المكان: ${p.servantName}.',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: TextStyle(fontSize: 12, color: context.mutedText),
                   ),
                 ],
               ],
@@ -253,12 +253,12 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   if (p.lastVisit!.present.isNotEmpty)
                     Text(
                       'كان موجود: ${p.lastVisit!.present.join('، ')}',
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style: TextStyle(fontSize: 12, color: context.mutedText),
                     ),
                   if (p.lastVisit!.notes != null && p.lastVisit!.notes!.isNotEmpty)
                     Text(
                       'ملاحظة: ${p.lastVisit!.notes}',
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style: TextStyle(fontSize: 12, color: context.mutedText),
                     ),
                 ],
               ),
@@ -270,7 +270,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
             const Expanded(
               child: Text('الأفراد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             ),
-            Text('أفراد ${p.people.length}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text('أفراد ${p.people.length}', style: TextStyle(fontSize: 12, color: context.mutedText)),
           ],
         ),
         const SizedBox(height: 8),

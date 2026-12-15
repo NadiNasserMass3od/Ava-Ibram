@@ -95,12 +95,12 @@ class _ReportScreenState extends State<ReportScreen> {
                       const SizedBox(height: 8),
                       for (final b in _branches) _BranchReport(branch: b, n: _n),
                       if (_branches.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.all(24),
                           child: Text(
                             'مفيش فروع لسه.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.black54),
+                            style: TextStyle(color: context.mutedText),
                           ),
                         ),
                     ],
@@ -152,7 +152,7 @@ class _BranchReport extends StatelessWidget {
             const Text('أفراد كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
             const SizedBox(height: 6),
             if (places.isEmpty)
-              const Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: 12, color: Colors.black54))
+              Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: 12, color: context.mutedText))
             else
               for (final p in places)
                 Padding(
@@ -193,7 +193,7 @@ class _Stat extends StatelessWidget {
       child: Column(
         children: [
           Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          Text(label, style: TextStyle(fontSize: 11, color: context.mutedText)),
         ],
       ),
     );

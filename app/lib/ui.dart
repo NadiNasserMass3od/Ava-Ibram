@@ -79,9 +79,9 @@ Future<void> showTempPassword(
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 2),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'دي بتظهر مرة واحدة بس. ابعتها للخادم، وأول دخول هيفرض عليه يغيرها.',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
+            style: TextStyle(fontSize: 12, color: context.mutedText),
           ),
         ],
       ),
@@ -97,4 +97,13 @@ Future<void> showTempPassword(
       ],
     ),
   );
+}
+
+/// ألوان بتتغيّر مع الثيم، عشان الفاتح والغامق يشتغلوا من غير ألوان مكتوبة بالنص
+extension AppThemeColors on BuildContext {
+  ColorScheme get scheme => Theme.of(this).colorScheme;
+  Color get mutedText => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get faintText => Theme.of(this).colorScheme.outline;
+  Color get hairline => Theme.of(this).colorScheme.outlineVariant;
+  Color get brandColor => Theme.of(this).colorScheme.primary;
 }
