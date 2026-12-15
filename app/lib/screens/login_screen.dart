@@ -56,7 +56,12 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.church_outlined, size: 72, color: kBrand),
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: Image.asset('assets/icon.png', width: 104, height: 104),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'خدمة أنبا إبرام',
