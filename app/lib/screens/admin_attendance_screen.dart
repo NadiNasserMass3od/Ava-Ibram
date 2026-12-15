@@ -113,10 +113,18 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                               child: ListTile(
                                 leading: Icon(Icons.event, color: context.brandColor),
                                 title: Text(formatDate(day), style: const TextStyle(fontWeight: FontWeight.bold)),
-                                subtitle: Text(
-                                  'حاضر ${d['present'] ?? 0} · غايب ${d['absent'] ?? 0} · اعتذر ${d['excused'] ?? 0}'
-                                  ' · من ${d['total'] ?? 0}',
-                                  style: const TextStyle(fontSize: AppFontSize.caption),
+                                subtitle: Text.rich(
+                                  TextSpan(
+                                    style: const TextStyle(fontSize: AppFontSize.caption),
+                                    children: [
+                                      TextSpan(text: 'حاضر ${d['present'] ?? 0}', style: TextStyle(color: context.okColor, fontWeight: FontWeight.w600)),
+                                      const TextSpan(text: ' · '),
+                                      TextSpan(text: 'غايب ${d['absent'] ?? 0}', style: TextStyle(color: context.dangerColor, fontWeight: FontWeight.w600)),
+                                      const TextSpan(text: ' · '),
+                                      TextSpan(text: 'اعتذر ${d['excused'] ?? 0}', style: TextStyle(color: context.warnColor, fontWeight: FontWeight.w600)),
+                                      TextSpan(text: ' · من ${d['total'] ?? 0}', style: TextStyle(color: context.mutedText)),
+                                    ],
+                                  ),
                                 ),
                                 trailing: TextButton.icon(
                                   onPressed: () => _openDayView(day),

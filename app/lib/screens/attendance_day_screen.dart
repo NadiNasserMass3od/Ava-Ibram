@@ -74,7 +74,7 @@ class _AttendanceDayScreenState extends State<AttendanceDayScreen> {
   Color _color(BuildContext context, String status) {
     switch (status) {
       case 'present':
-        return context.brandColor;
+        return context.okColor;
       case 'absent':
         return context.dangerColor;
       case 'excused':
@@ -181,7 +181,7 @@ class _AttendanceDayScreenState extends State<AttendanceDayScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text('حضور ${formatDate(widget.day)}'),
+          title: dateTitle('حضور', widget.day),
           actions: [
             IconButton(
               tooltip: 'تقرير اليوم',
@@ -251,11 +251,11 @@ class _AttendanceDayScreenState extends State<AttendanceDayScreen> {
                                   const SizedBox(height: AppSpace.s),
                                   Row(
                                     children: [
-                                      Expanded(child: _statusButton(r, 'present', 'حاضر')),
+                                      Expanded(child: _statusButton(context, r, 'present', 'حاضر')),
                                       const SizedBox(width: AppSpace.xs),
-                                      Expanded(child: _statusButton(r, 'absent', 'غايب')),
+                                      Expanded(child: _statusButton(context, r, 'absent', 'غايب')),
                                       const SizedBox(width: AppSpace.xs),
-                                      Expanded(child: _statusButton(r, 'excused', 'اعتذر')),
+                                      Expanded(child: _statusButton(context, r, 'excused', 'اعتذر')),
                                     ],
                                   ),
                                 ],
@@ -276,7 +276,7 @@ class _AttendanceDayScreenState extends State<AttendanceDayScreen> {
                       icon: _saving
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.save_outlined, size: 18),
-                      label: Text(_changed.isEmpty ? 'مفيش تعديلات' : 'حفظ (${_changed.length})'),
+                      label: Text(_changed.isEmpty ? 'مفيش تعديلات' : 'حفظ'),
                     ),
                   ),
                 ),
@@ -285,10 +285,26 @@ class _AttendanceDayScreenState extends State<AttendanceDayScreen> {
     );
   }
 
-  Widget _statusButton(Map<String, dynamic> row, String status, String label) {
+  Widget _statusButton(BuildContext context, Map<String, dynamic> row, String status, String label) {
     final selected = (_status['${row['servant_id']}'] ?? 'not_set') == status;
-    return selected
-        ? FilledButton(onPressed: () => _pick(row, status), child: Text(label))
-        : OutlinedButton(onPressed: () => _pick(row, status), child: Text(label));
+    final color = _color(context, status);
+    if (!selected) {
+      return OutlinedButton(
+        onPressed: () => _pick(row, status),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: color,
+          side: BorderSide(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Text(label),
+      );
+    }
+    return FilledButton(
+      onPressed: () => _pick(row, status),
+      style: FilledButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: status == 'excused' ? AppPalette.onGold : Colors.white,
+      ),
+      child: Text(label),
+    );
   }
 }

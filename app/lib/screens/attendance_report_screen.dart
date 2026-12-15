@@ -115,7 +115,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     final excused = _names('excused');
     final present = _names('present');
     return Scaffold(
-      appBar: AppBar(title: Text('تقرير ${formatDate(widget.day)}')),
+      appBar: AppBar(title: dateTitle('تقرير', widget.day)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -131,12 +131,12 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                           children: [
                             Row(
                               children: [
-                                Expanded(child: _count(context, 'حاضر', present.length, context.brandColor)),
+                                Expanded(child: _count(context, 'حاضر', present.length, context.okColor)),
                                 Expanded(child: _count(context, 'غايب', absent.length, context.dangerColor)),
                                 Expanded(child: _count(context, 'اعتذر', excused.length, context.warnColor)),
                               ],
                             ),
-                            _group(context, 'الحاضرين', present, context.brandColor),
+                            _group(context, 'الحاضرين', present, context.okColor),
                             _group(context, 'الغايبين', absent, context.dangerColor),
                             _group(context, 'المعتذرين', excused, context.warnColor),
                           ],
