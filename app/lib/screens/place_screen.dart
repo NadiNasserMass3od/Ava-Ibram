@@ -294,7 +294,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
               _gapField(townCtrl, 'البلد (اختياري)'),
               _gapField(countryCtrl, 'الدولة (اختياري)'),
               _gapField(confessionCtrl, 'أب الاعتراف (اختياري)'),
-              _gapField(birthCtrl, 'تاريخ الميلاد (سنة-شهر-يوم)'),
+              StatefulBuilder(
+                builder: (ctx2, setLocal) => BirthDateField(
+                  value: birthCtrl.text,
+                  gap: AppSpace.s,
+                  onChanged: (iso) => setLocal(() => birthCtrl.text = iso),
+                ),
+              ),
             ],
           ),
         ),

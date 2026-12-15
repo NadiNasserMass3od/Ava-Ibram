@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'theme.dart';
+export 'utils/date_field.dart';
 export 'utils/date_format.dart';
 
 /// نفس لون الخدمة، بيتغيّر مع الثيم

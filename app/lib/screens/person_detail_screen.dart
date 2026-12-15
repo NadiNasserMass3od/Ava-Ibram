@@ -217,7 +217,13 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               _field(country, 'الدولة'),
               _field(confession, 'أب الاعتراف'),
               _field(relation, 'القرابة'),
-              _field(birth, 'تاريخ الميلاد (سنة-شهر-يوم)'),
+              StatefulBuilder(
+                builder: (ctx2, setLocal) => BirthDateField(
+                  value: birth.text,
+                  gap: AppSpace.s,
+                  onChanged: (iso) => setLocal(() => birth.text = iso),
+                ),
+              ),
             ],
           ),
         ),

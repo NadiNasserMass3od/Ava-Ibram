@@ -66,7 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final nameCtrl = TextEditingController(text: user.name);
     final userCtrl = TextEditingController(text: user.username);
     final phoneCtrl = TextEditingController(text: user.phone ?? '');
-    final birthCtrl = TextEditingController(text: user.birthDate == null ? '' : plainDate(user.birthDate!));
+    final birthCtrl = TextEditingController(text: user.birthDate ?? '');
     final confessionCtrl = TextEditingController(text: user.fatherOfConfession ?? '');
     final countryCtrl = TextEditingController(text: user.country ?? '');
     final formKey = GlobalKey<FormState>();
@@ -112,18 +112,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: const InputDecoration(labelText: 'التليفون'),
                 ),
                 gap,
-                TextFormField(
-                  controller: birthCtrl,
-                  keyboardType: TextInputType.datetime,
-                  textInputAction: TextInputAction.next,
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(labelText: 'تاريخ الميلاد', hintText: '2001/11/10'),
-                  validator: (v) {
-                    final value = (v ?? '').trim();
-                    if (value.isEmpty) return null;
-                    if (isoFromPlainDate(value) == null) return 'اكتب التاريخ سنة/شهر/يوم — مثال 2001/11/10';
-                    return null;
-                  },
+                StatefulBuilder(
+                  builder: (ctx2, setLocal) => BirthDateField(
+                    value: birthCtrl.text,
+                    onChanged: (iso) => setLocal(() => birthCtrl.text = iso),
+                  ),
                 ),
                 gap,
                 TextFormField(
@@ -160,7 +153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final newName = nameCtrl.text.trim();
     final newUsername = userCtrl.text.trim().toLowerCase();
     final newPhone = phoneCtrl.text.trim();
-    final newBirth = birthCtrl.text.trim().isEmpty ? '' : (isoFromPlainDate(birthCtrl.text) ?? '');
+    final newBirth = birthCtrl.text.trim();
     final newConfession = confessionCtrl.text.trim();
     final newCountry = countryCtrl.text.trim();
 
