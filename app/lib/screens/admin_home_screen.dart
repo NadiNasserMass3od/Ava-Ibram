@@ -6,6 +6,7 @@ import 'admin_attendance_screen.dart';
 import 'admin_campaigns_screen.dart';
 import 'admin_places_screen.dart';
 import 'admin_reports_screen.dart';
+import 'report_screen.dart';
 import 'admin_servants_screen.dart';
 import 'profile_screen.dart';
 
@@ -19,7 +20,7 @@ class AdminHomeScreen extends StatelessWidget {
     final user = session.user!;
     final branch = user.branchName.isEmpty ? 'الخدمة' : user.branchName;
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         appBar: AppBar(
           title: Text('إدارة $branch'),
@@ -41,6 +42,7 @@ class AdminHomeScreen extends StatelessWidget {
               Tab(text: 'الأماكن والنفر'),
               Tab(text: 'سجل الافتقاد'),
               Tab(text: 'الحضور'),
+              Tab(text: 'التقرير'),
             ],
           ),
         ),
@@ -52,6 +54,7 @@ class AdminHomeScreen extends StatelessWidget {
             AdminPlacesScreen(session: session),
             AdminReportsScreen(session: session),
             AdminAttendanceScreen(session: session),
+            ReportScreen(session: session),
           ],
         ),
       ),

@@ -613,3 +613,32 @@ export async function listAttendanceDays(sql, branchId) {
     limit 120
   `;
 }
+
+// ---------- تقرير الفرع ----------
+
+export async function branchReport(sql, branchId) {
+  return await sql`
+    select b.id as branch_id, b.name as branch_name,
+           (select count(*) from places p where p.is_active and p.branch_id = b.id)::int as places,
+           (select count(*) from people pe
+              join places p on p.id = pe.place_id
+             where pe.is_active and p.branch_id = b.id)::int as people,
+           (select count(*) from servants s
+             where s.is_active and s.role = 'servant' and s.branch_id = b.id)::int as servants,
+           (select count(*) from servants s
+             where s.is_active and s.role = 'branch_admin' and s.branch_id = b.id)::int as admins,
+           coalesce((
+             select json_agg(json_build_object(
+                      'id', p.id,
+                      'address', p.address,
+                      'apartment_no', p.apartment_no,
+                      'people', (select count(*) from people pe where pe.place_id = p.id and pe.is_active)
+                    ) order by p.address)
+             from places p
+             where p.is_active and p.branch_id = b.id
+           ), '[]'::json) as places_detail
+    from branches b
+    where (${branchId}::uuid is null or b.id = ${branchId}::uuid)
+    order by b.name
+  `;
+}

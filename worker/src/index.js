@@ -206,6 +206,12 @@ export async function handle(request, env, sql, now = new Date()) {
     }
 
     // ---------- أمين الفرع / المالك ----------
+    if (path === '/api/owner/report' && request.method === 'GET') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      const branches = await repo.branchReport(sql, null);
+      return json({ branches, totals: reportTotals(branches) }, 200, cors);
+    }
+
     if (path.startsWith('/api/admin/')) {
       if (!ADMIN_ROLES_ALL.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
       return await adminRoutes(request, sql, user, url, path, cors);
@@ -269,6 +275,20 @@ function targetBranch(user, url, body) {
   if (user.role === 'branch_admin') return user.branch_id;
   const raw = (body && body.branch_id) || (url && url.searchParams.get('branch_id')) || null;
   return raw && isUuid(raw) ? raw : null;
+}
+
+// إجمالي الخدمة من تقارير الفروع
+function reportTotals(branches) {
+  return (branches || []).reduce(
+    (acc, b) => ({
+      branches: acc.branches + 1,
+      places: acc.places + (b.places || 0),
+      people: acc.people + (b.people || 0),
+      servants: acc.servants + (b.servants || 0),
+      admins: acc.admins + (b.admins || 0),
+    }),
+    { branches: 0, places: 0, people: 0, servants: 0, admins: 0 },
+  );
 }
 
 function tempPassword() {
@@ -811,6 +831,12 @@ async function adminRoutes(request, sql, user, url, path, cors) {
       limit,
     });
     return json({ visits }, 200, cors);
+  }
+
+  if (path === '/api/admin/report' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    const branches = await repo.branchReport(sql, branchId);
+    return json({ branches, totals: reportTotals(branches) }, 200, cors);
   }
 
   if (path === '/api/admin/attendance/days' && request.method === 'GET') {

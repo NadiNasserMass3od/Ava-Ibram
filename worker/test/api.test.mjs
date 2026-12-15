@@ -723,3 +723,32 @@ test('١٤. أيام الحضور: يوم جديد وإحصائياته', async 
   const forbidden = await call('/api/admin/attendance/days', { token: mina.token });
   assert.equal(forbidden.status, 403);
 });
+
+test('١٥. تقرير الفرع: أماكن وأفراد وخدام ومسؤولين، وإجمالي الخدمة للمالك', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  const report = await call('/api/admin/report', { token: admin.token });
+  assert.equal(report.status, 200);
+  const branch = report.body.branches[0];
+  assert.equal(branch.places, 5);
+  assert.equal(branch.people, 20);
+  assert.equal(branch.servants, 2);
+  assert.equal(branch.places_detail.length, 5);
+  assert.equal(
+    branch.places_detail.reduce((sum, p) => sum + Number(p.people), 0),
+    20,
+    'مجموع أفراد الأماكن = إجمالي الناس',
+  );
+
+  const mina = await login('mina', 'Mina@2026');
+  const forbidden = await call('/api/admin/report', { token: mina.token });
+  assert.equal(forbidden.status, 403);
+
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+  const ownerReport = await call('/api/owner/report', { token: owner.token });
+  assert.equal(ownerReport.status, 200);
+  assert.equal(ownerReport.body.branches.length, 1);
+  assert.equal(ownerReport.body.totals.places, 5);
+  assert.equal(ownerReport.body.totals.people, 20);
+  assert.equal(ownerReport.body.totals.servants, 2);
+});

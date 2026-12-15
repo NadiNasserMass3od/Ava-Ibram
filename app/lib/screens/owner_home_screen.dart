@@ -6,6 +6,7 @@ import '../ui.dart';
 import 'branch_admins_screen.dart';
 import 'create_branch_screen.dart';
 import 'profile_screen.dart';
+import 'report_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key, required this.session});
@@ -70,6 +71,13 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
       appBar: AppBar(
         title: const Text('لوحة المالك'),
         actions: [
+          IconButton(
+            tooltip: 'تقرير الخدمة',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ReportScreen(session: widget.session, owner: true)),
+            ),
+            icon: const Icon(Icons.insights_outlined),
+          ),
           IconButton(
             tooltip: 'بياناتي',
             onPressed: () => Navigator.of(context).push(

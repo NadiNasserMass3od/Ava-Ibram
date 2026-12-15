@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+
+import '../session.dart';
+import '../ui.dart';
+
+/// تقرير الفرع: الأماكن، عدد الأفراد في كل مكان، إجمالي الناس، الخدام، والمسؤولين.
+/// المالك بيشوف كل فرع لوحده + إجمالي الخدمة.
+class ReportScreen extends StatefulWidget {
+  const ReportScreen({super.key, required this.session, this.owner = false});
+  final Session session;
+  final bool owner;
+
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  List<Map<String, dynamic>> _branches = const [];
+  Map<String, dynamic> _totals = const {};
+  bool _loading = true;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.session.api.get(widget.owner ? '/api/owner/report' : '/api/admin/report');
+      if (!mounted) return;
+      setState(() {
+        _branches = ((res['branches'] as List?) ?? const [])
+            .map((e) => (e as Map).cast<String, dynamic>())
+            .toList();
+        _totals = (res['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
+
+  int _n(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.owner ? 'تقرير الخدمة' : 'تقرير الفرع')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? ErrorView(error: _error!, onRetry: _load)
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (widget.owner)
+                        Card(
+                          color: kBrand.withValues(alpha: 0.08),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+                            child: Column(
+                              children: [
+                                const Text('إجمالي الخدمة', style: TextStyle(fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    _Stat(label: 'فروع', value: _n(_totals['branches'])),
+                                    _Stat(label: 'أماكن', value: _n(_totals['places'])),
+                                    _Stat(label: 'أفراد', value: _n(_totals['people'])),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    _Stat(label: 'خدام', value: _n(_totals['servants'])),
+                                    _Stat(label: 'مسؤولين', value: _n(_totals['admins'])),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      for (final b in _branches) _BranchReport(branch: b, n: _n),
+                      if (_branches.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'مفيش فروع لسه.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.black54),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+    );
+  }
+}
+
+class _BranchReport extends StatelessWidget {
+  const _BranchReport({required this.branch, required this.n});
+  final Map<String, dynamic> branch;
+  final int Function(dynamic) n;
+
+  @override
+  Widget build(BuildContext context) {
+    final places = ((branch['places_detail'] as List?) ?? const [])
+        .map((e) => (e as Map).cast<String, dynamic>())
+        .toList();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.church_outlined, color: kBrand),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${branch['branch_name'] ?? ''}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _Stat(label: 'أماكن', value: n(branch['places'])),
+                _Stat(label: 'أفراد', value: n(branch['people'])),
+                _Stat(label: 'خدام', value: n(branch['servants'])),
+                _Stat(label: 'مسؤولين', value: n(branch['admins'])),
+              ],
+            ),
+            const Divider(height: 22),
+            const Text('أفراد كل مكان', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 6),
+            if (places.isEmpty)
+              const Text('مفيش أماكن على الفرع.', style: TextStyle(fontSize: 12, color: Colors.black54))
+            else
+              for (final p in places)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            '${p['address'] ?? ''}',
+                            if ((p['apartment_no'] as String?)?.isNotEmpty == true) 'شقة ${p['apartment_no']}',
+                          ].join(' — '),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Text(
+                        '${n(p['people'])}',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value});
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ],
+      ),
+    );
+  }
+}
