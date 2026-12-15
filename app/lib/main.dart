@@ -7,7 +7,7 @@ import 'screens/login_screen.dart';
 import 'screens/owner_home_screen.dart';
 import 'reminder.dart';
 import 'session.dart';
-import 'ui.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,11 +27,10 @@ class AnbaApp extends StatelessWidget {
     return MaterialApp(
       title: 'خدمة أنبا إبرام',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: kBrand,
-        scaffoldBackgroundColor: const Color(0xFFF5F7F5),
-      ),
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
+      // الوضع الغامق جاهز، وهيتفتح بعد ما الشاشات تتظبط عليه
+      themeMode: ThemeMode.light,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
