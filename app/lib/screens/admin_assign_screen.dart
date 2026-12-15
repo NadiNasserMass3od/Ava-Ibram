@@ -8,8 +8,9 @@ import '../ui.dart';
 /// الإسناد السنوي: كل مكان ليه خادم أو أكتر، وده بيفضل طول السنة.
 /// الافتقاد مالهاش علاقة بالإسناد — هو بس الفترة اللي بتتسجل عليها الزيارات.
 class AdminAssignScreen extends StatefulWidget {
-  const AdminAssignScreen({super.key, required this.session});
+  const AdminAssignScreen({super.key, required this.session, this.section});
   final Session session;
+  final String? section;
 
   @override
   State<AdminAssignScreen> createState() => _AdminAssignScreenState();
@@ -60,7 +61,8 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
       _error = null;
     });
     try {
-      final placesRes = await widget.session.api.get('/api/admin/places');
+      final q = widget.section == null ? '' : '?section=${widget.section}';
+      final placesRes = await widget.session.api.get('/api/admin/places$q');
       final servantsRes = await widget.session.api.get('/api/admin/servants');
       if (!mounted) return;
       setState(() {

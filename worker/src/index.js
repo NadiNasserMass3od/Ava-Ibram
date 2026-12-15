@@ -1191,6 +1191,13 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     return json({ branches, totals: reportTotals(branches) }, 200, cors);
   }
 
+  // أعياد الميلاد: قايمة الخدام والأمناء اللي عندهم تاريخ ميلاد على الفرع
+  if (path === '/api/admin/birthdays' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    const rows = await repo.birthdaysForBranch(sql, branchId, targetSection(user, url, null));
+    return json({ birthdays: rows }, 200, cors);
+  }
+
   if (path === '/api/admin/attendance/days' && request.method === 'GET') {
     const branchId = targetBranch(user, url, null) ?? scope;
     return json({ days: await repo.listAttendanceDays(sql, branchId, targetSection(user, url, null)) }, 200, cors);

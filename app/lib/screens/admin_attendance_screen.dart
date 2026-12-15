@@ -7,8 +7,9 @@ import 'attendance_day_screen.dart';
 
 /// الحضور والغياب: قايمة أيام، كل يوم فيه إحصائياته، وتفتح اليوم تسجّل حالة كل خادم.
 class AdminAttendanceScreen extends StatefulWidget {
-  const AdminAttendanceScreen({super.key, required this.session});
+  const AdminAttendanceScreen({super.key, required this.session, this.section});
   final Session session;
+  final String? section;
 
   @override
   State<AdminAttendanceScreen> createState() => _AdminAttendanceScreenState();
@@ -62,7 +63,8 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
       _error = null;
     });
     try {
-      final res = await widget.session.api.get('/api/admin/attendance/days');
+      final q = widget.section == null ? '' : '?section=${widget.section}';
+      final res = await widget.session.api.get('/api/admin/attendance/days$q');
       final list = (res['days'] as List?) ?? const [];
       if (!mounted) return;
       setState(() {

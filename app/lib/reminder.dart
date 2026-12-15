@@ -95,6 +95,9 @@ class ReminderStore {
 /// الويب والآيفون بيتجاهلوه بالكامل من غير ما يحصل أي خطأ.
 class ReminderService {
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+
+  /// متاح لباقي الخدمات (تذكير الأعياد) عشان تستخدم نفس البلجن
+  static FlutterLocalNotificationsPlugin get plugin => _plugin;
   static const int _id = 7301;
   static const String _channelId = 'visit_reminders';
   static bool _ready = false;
@@ -226,6 +229,110 @@ class ReminderService {
       _channelId,
       'تذكير الافتقاد',
       channelDescription: 'تذكير يومي بالأماكن اللي لسه ما اتفتدتش',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+    ),
+  );
+}
+
+/// تذكير الأعياد: تشغيل/إيقاف + وقت، بيتحفظ على الجهاز
+class FeastReminderSettings {
+  const FeastReminderSettings({this.enabled = false, this.hour = 9, this.minute = 0});
+  final bool enabled;
+  final int hour;
+  final int minute;
+
+  FeastReminderSettings copyWith({bool? enabled, int? hour, int? minute}) =>
+      FeastReminderSettings(
+        enabled: enabled ?? this.enabled,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+      );
+
+  String get label {
+    final h = hour % 12 == 0 ? 12 : hour % 12;
+    final m = minute.toString().padLeft(2, '0');
+    return '$h:$m ${hour < 12 ? 'ص' : 'م'}';
+  }
+}
+
+class FeastReminderStore {
+  static const _key = 'feast_reminder';
+
+  static Future<FeastReminderSettings> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw == null) return const FeastReminderSettings();
+      final parts = raw.split(':');
+      return FeastReminderSettings(
+        enabled: parts[0] == '1',
+        hour: int.tryParse(parts[1]) ?? 9,
+        minute: int.tryParse(parts[2]) ?? 0,
+      );
+    } catch (_) {
+      return const FeastReminderSettings();
+    }
+  }
+
+  static Future<void> save(FeastReminderSettings s) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, '${s.enabled ? 1 : 0}:${s.hour}:${s.minute}');
+    } catch (_) {}
+  }
+}
+
+class FeastReminderService {
+  static const int _id = 7401;
+  static const String _channelId = 'feast_reminders';
+
+  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// إشعار يومي بوقت مختار: «افتح الأعياد وشوف مين عيده النهاردة»
+  static Future<void> schedule(FeastReminderSettings settings) async {
+    if (!supported) return;
+    await ReminderService.init();
+    try {
+      final android = ReminderService.plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await android?.createNotificationChannel(const AndroidNotificationChannel(
+        _channelId,
+        'تذكير الأعياد',
+        description: 'إشعار كل يوم بأعياد الميلاد',
+        importance: Importance.defaultImportance,
+      ));
+      await ReminderService.plugin.cancel(id: _id);
+      if (!settings.enabled) return;
+      final now = tz.TZDateTime.now(tz.local);
+      var when = tz.TZDateTime(tz.local, now.year, now.month, now.day, settings.hour, settings.minute);
+      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+      await ReminderService.plugin.zonedSchedule(
+        id: _id,
+        title: 'الأعياد',
+        body: 'افتح تبويب الأعياد وشوف مين عيده النهاردة وباركله.',
+        scheduledDate: when,
+        notificationDetails: _details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time,
+        payload: 'feast',
+      );
+    } catch (_) {
+      // لو الجدولة فشلت، التطبيق يكمل عادي
+    }
+  }
+
+  static Future<void> cancel() async {
+    if (!supported) return;
+    try {
+      await ReminderService.plugin.cancel(id: _id);
+    } catch (_) {}
+  }
+
+  static const NotificationDetails _details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channelId,
+      'تذكير الأعياد',
+      channelDescription: 'إشعار كل يوم بأعياد الميلاد',
       importance: Importance.defaultImportance,
       priority: Priority.defaultPriority,
     ),

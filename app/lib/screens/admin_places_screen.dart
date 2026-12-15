@@ -8,8 +8,9 @@ import '../ui.dart';
 
 /// الأماكن والمخدومين: ضيف مكان (عنوان/دور/شقة/ملاحظات) وضيف المخدومين اللي فيه
 class AdminPlacesScreen extends StatefulWidget {
-  const AdminPlacesScreen({super.key, required this.session});
+  const AdminPlacesScreen({super.key, required this.session, this.section});
   final Session session;
+  final String? section;
 
   @override
   State<AdminPlacesScreen> createState() => _AdminPlacesScreenState();
@@ -65,7 +66,8 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       _error = null;
     });
     try {
-      final res = await widget.session.api.get('/api/admin/places');
+      final q = widget.section == null ? '' : '?section=${widget.section}';
+      final res = await widget.session.api.get('/api/admin/places$q');
       final list = (res['places'] as List?) ?? const [];
       if (!mounted) return;
       setState(() {
@@ -230,6 +232,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                                 title: Text(p.address, style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(
                                   [
+                                    if (p.sectionLabel.isNotEmpty) p.sectionLabel,
                                     if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
                                     if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                                     'المخدومين ${p.people}',

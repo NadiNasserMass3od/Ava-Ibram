@@ -238,6 +238,33 @@ class PlaceDetail {
   }
 }
 
+/// أرقام قسم واحد جوه الفرع (أولاد أو بنات)
+class SectionStats {
+  SectionStats({
+    required this.section,
+    this.places = 0,
+    this.people = 0,
+    this.servants = 0,
+    this.campaigns = 0,
+  });
+
+  final String section;
+  final int places;
+  final int people;
+  final int servants;
+  final int campaigns;
+
+  String get label => section == 'girls' ? 'بنات' : 'أولاد';
+
+  factory SectionStats.fromJson(Map<String, dynamic> j) => SectionStats(
+        section: '${j['section'] ?? 'boys'}',
+        places: _int(j['places']),
+        people: _int(j['people']),
+        servants: _int(j['servants']),
+        campaigns: _int(j['campaigns']),
+      );
+}
+
 class BranchSummary {
   BranchSummary({
     required this.id,
@@ -253,6 +280,7 @@ class BranchSummary {
     this.servants = 0,
     this.campaigns = 0,
     this.visits = 0,
+    this.sections = const [],
   });
 
   final String id;
@@ -268,6 +296,7 @@ class BranchSummary {
   final int servants;
   final int campaigns;
   final int visits;
+  final List<SectionStats> sections;
 
   bool get hasAdmin => adminsCount > 0 || (adminName != null && adminName!.isNotEmpty);
 
@@ -285,6 +314,9 @@ class BranchSummary {
         servants: _int(j['servants']),
         campaigns: _int(j['campaigns']),
         visits: _int(j['visits']),
+        sections: ((j['sections_detail'] as List?) ?? const [])
+            .map((e) => SectionStats.fromJson((e as Map).cast<String, dynamic>()))
+            .toList(),
       );
 }
 
@@ -415,10 +447,14 @@ class AdminPlace {
     this.people = 0,
     this.hasLocation = false,
     this.servants = const [],
+    this.section,
   });
 
   final String id;
   final String address;
+  final String? section;
+
+  String get sectionLabel => section == 'girls' ? 'بنات' : (section == 'boys' ? 'أولاد' : '');
   final String? floor;
   final String? apartmentNo;
   final int people;
@@ -428,6 +464,7 @@ class AdminPlace {
   factory AdminPlace.fromJson(Map<String, dynamic> j) => AdminPlace(
         id: '${j['id']}',
         address: '${j['address'] ?? ''}',
+        section: j['section'] as String?,
         floor: j['floor'] as String?,
         apartmentNo: j['apartment_no'] as String?,
         people: _int(j['people']),

@@ -8,8 +8,9 @@ import '../ui.dart';
 
 /// الخدام والحسابات: إضافة خادم بكلمة سر مؤقتة، تعطيل/تشغيل، تصفير كلمة السر
 class AdminServantsScreen extends StatefulWidget {
-  const AdminServantsScreen({super.key, required this.session});
+  const AdminServantsScreen({super.key, required this.session, this.section});
   final Session session;
+  final String? section;
 
   @override
   State<AdminServantsScreen> createState() => _AdminServantsScreenState();
@@ -62,7 +63,8 @@ class _AdminServantsScreenState extends State<AdminServantsScreen> {
       _error = null;
     });
     try {
-      final res = await widget.session.api.get('/api/admin/servants');
+      final q = widget.section == null ? '' : '?section=${widget.section}';
+      final res = await widget.session.api.get('/api/admin/servants$q');
       final list = (res['servants'] as List?) ?? const [];
       if (!mounted) return;
       setState(() {

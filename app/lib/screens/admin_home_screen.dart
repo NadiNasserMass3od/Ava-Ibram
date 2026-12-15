@@ -9,6 +9,7 @@ import 'admin_campaigns_screen.dart';
 import 'admin_places_screen.dart';
 import 'admin_reports_screen.dart';
 import 'admin_servants_screen.dart';
+import 'feasts_screen.dart';
 import 'profile_screen.dart';
 import 'report_screen.dart';
 
@@ -31,26 +32,40 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     'الزيارات',
     'الحضور',
     'التقرير',
+    'الأعياد',
   ];
 
   int _index = 0;
 
+  /// فلتر القسم: null = الكل، 'boys' / 'girls'
+  String? _section;
+
+  /// الأمين بيبقى مقفول على قسمه من الباك إند، فالفلتر بيظهر لأمين الخدمة والمالك
+  bool get _canPickSection {
+    final role = widget.session.user?.role;
+    return role == 'owner' || role == 'service_admin';
+  }
+
   Widget _body() {
     switch (_index) {
       case 0:
-        return AdminServantsScreen(session: widget.session);
+        return AdminServantsScreen(key: ValueKey('s-$_section'), session: widget.session, section: _section);
       case 1:
-        return AdminCampaignsScreen(session: widget.session);
+        return AdminCampaignsScreen(key: ValueKey('c-$_section'), session: widget.session);
       case 2:
-        return AdminAssignScreen(session: widget.session);
+        return AdminAssignScreen(key: ValueKey('a-$_section'), session: widget.session, section: _section);
       case 3:
-        return AdminPlacesScreen(session: widget.session);
+        return AdminPlacesScreen(key: ValueKey('p-$_section'), session: widget.session, section: _section);
       case 4:
-        return AdminReportsScreen(session: widget.session);
+        return AdminReportsScreen(key: ValueKey('v-$_section'), session: widget.session);
       case 5:
-        return AdminAttendanceScreen(session: widget.session);
-      default:
+        return AdminAttendanceScreen(key: ValueKey('h-$_section'), session: widget.session, section: _section);
+      case 6:
         return ReportScreen(session: widget.session, embedded: true);
+      case 7:
+        return FeastsScreen(session: widget.session);
+      default:
+        return FeastsScreen(session: widget.session);
     }
   }
 
@@ -114,6 +129,40 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
+  /// فلتر أولاد/بنات — بيغيّر البيانات اللي كل تبويب بيجيبها
+  Widget _sectionRow() {
+    const options = <String?>[null, 'boys', 'girls'];
+    const labels = <String, String>{'': 'الكل', 'boys': 'أولاد', 'girls': 'بنات'};
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Row(
+        children: [
+          Icon(Icons.call_split, size: AppIconSize.inline, color: context.mutedText),
+          const SizedBox(width: 6),
+          Text('القسم', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText)),
+          const SizedBox(width: 8),
+          for (final opt in options) ...[
+            ChoiceChip(
+              label: Text(labels[opt ?? ''] ?? 'الكل'),
+              selected: _section == opt,
+              showCheckmark: false,
+              onSelected: (_) => setState(() => _section = opt),
+              labelStyle: TextStyle(
+                fontSize: AppFontSize.caption,
+                fontWeight: _section == opt ? FontWeight.bold : FontWeight.normal,
+                color: _section == opt ? context.scheme.onPrimary : context.scheme.onSurface,
+              ),
+              selectedColor: context.scheme.primary,
+              backgroundColor: context.scheme.surface,
+              side: BorderSide(color: context.hairline),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user!;
@@ -135,6 +184,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         children: [
           // كارت الترحيب والأرقام اتشال من الشاشة دي بس
           _tabsRow(),
+          if (_canPickSection) _sectionRow(),
           const Divider(height: 1),
           Expanded(child: _body()),
         ],

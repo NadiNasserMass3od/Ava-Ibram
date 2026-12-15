@@ -381,9 +381,44 @@ export async function listBranchesWithStats(sql) {
              where s.branch_id = b.id and s.is_active and s.role in ('servant', 'branch_admin'))::int as servants,
            (select count(*) from campaigns c where c.branch_id = b.id)::int as campaigns,
            (select count(*) from visits v join campaigns c on c.id = v.campaign_id
-             where c.branch_id = b.id)::int as visits
+             where c.branch_id = b.id)::int as visits,
+           coalesce((
+             select json_agg(json_build_object(
+                      'section', sec.section,
+                      'places', (select count(*) from places p
+                                  where p.is_active and p.branch_id = b.id
+                                    and coalesce(p.section, 'boys') = sec.section),
+                      'people', (select count(*) from people pe join places p on p.id = pe.place_id
+                                  where pe.is_active and p.is_active and p.branch_id = b.id
+                                    and coalesce(p.section, 'boys') = sec.section),
+                      'servants', (select count(*) from servants s2
+                                    where s2.is_active and s2.branch_id = b.id
+                                      and s2.role in ('servant', 'branch_admin')
+                                      and coalesce(s2.section, 'boys') = sec.section),
+                      'campaigns', (select count(*) from campaigns c2
+                                     where c2.branch_id = b.id
+                                       and coalesce(c2.section, 'boys') = sec.section)
+                    ) order by sec.section)
+             from (values ('boys'), ('girls')) as sec(section)
+           ), '[]'::json) as sections_detail
     from branches b
     order by b.name
+  `;
+}
+
+// ---------- أعياد الميلاد ----------
+
+// كل الخدام والأمناء على الفرع اللي عندهم تاريخ ميلاد مسجل
+export async function birthdaysForBranch(sql, branchId, section = null) {
+  return await sql`
+    select s.id, s.name, s.phone, s.role, s.section, s.birth_date
+    from servants s
+    where s.is_active
+      and s.role <> 'owner'
+      and s.birth_date is not null
+      and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+      and (${section}::text is null or coalesce(s.section, 'boys') = ${section})
+    order by extract(month from s.birth_date), extract(day from s.birth_date)
   `;
 }
 
@@ -705,15 +740,21 @@ export async function branchReport(sql, branchId) {
                       'campaigns', x.campaigns
                     ) order by x.section)
              from (
-               select coalesce(p.section, 'boys') as section,
-                      count(distinct p.id)::int as places,
-                      count(pe.id)::int as people,
-                      0 as servants,
-                      0 as campaigns
-               from places p
-               left join people pe on pe.place_id = p.id and pe.is_active
-               where p.is_active and p.branch_id = b.id
-               group by 1
+               select sec.section,
+                      (select count(*) from places p
+                        where p.is_active and p.branch_id = b.id
+                          and coalesce(p.section, 'boys') = sec.section)::int as places,
+                      (select count(*) from people pe join places p on p.id = pe.place_id
+                        where pe.is_active and p.is_active and p.branch_id = b.id
+                          and coalesce(p.section, 'boys') = sec.section)::int as people,
+                      (select count(*) from servants s2
+                        where s2.is_active and s2.branch_id = b.id
+                          and s2.role in ('servant', 'branch_admin')
+                          and coalesce(s2.section, 'boys') = sec.section)::int as servants,
+                      (select count(*) from campaigns c2
+                        where c2.branch_id = b.id
+                          and coalesce(c2.section, 'boys') = sec.section)::int as campaigns
+               from (values ('boys'), ('girls')) as sec(section)
              ) x
            ), '[]'::json) as sections_detail
     from branches b

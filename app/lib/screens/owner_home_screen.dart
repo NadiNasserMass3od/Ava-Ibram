@@ -298,6 +298,37 @@ class _BranchCard extends StatelessWidget {
                 _MiniStat(label: 'زيارات', value: branch.visits),
               ],
             ),
+            if (branch.sections.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              const SizedBox(height: 8),
+              const Text('تفاصيل الأقسام', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.caption)),
+              const SizedBox(height: 6),
+              for (final sec in branch.sections)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Icon(
+                        sec.section == 'girls' ? Icons.female_outlined : Icons.male_outlined,
+                        size: AppIconSize.inline,
+                        color: context.brandColor,
+                      ),
+                      const SizedBox(width: 6),
+                      SizedBox(
+                        width: 46,
+                        child: Text(sec.label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.caption)),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'أماكن ${sec.places} · مخدومين ${sec.people} · خدام ${sec.servants} · افتقادات ${sec.campaigns}',
+                          style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: onAdmins,
