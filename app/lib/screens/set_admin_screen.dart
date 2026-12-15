@@ -20,6 +20,7 @@ class _SetAdminScreenState extends State<SetAdminScreen> {
   final _nameCtrl = TextEditingController();
   final _userCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  String _section = 'boys';
   bool _busy = false;
   String? _error;
 
@@ -48,6 +49,7 @@ class _SetAdminScreenState extends State<SetAdminScreen> {
         'name': name,
         'username': username,
         'phone': _phoneCtrl.text.trim(),
+        'section': _section,
       });
       if (!mounted) return;
       final admin = (res['admin'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -74,6 +76,42 @@ class _SetAdminScreenState extends State<SetAdminScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(widget.branch.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.title)),
+          const SizedBox(height: 12),
+          const Text('القسم', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final opt in const [['boys', 'أولاد'], ['girls', 'بنات']]) ...[
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                    onTap: _busy ? null : () => setState(() => _section = opt[0]),
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _section == opt[0] ? context.scheme.primary : context.scheme.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.field),
+                        border: Border.all(
+                          color: _section == opt[0] ? context.scheme.primary : context.hairline,
+                          width: _section == opt[0] ? 2 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        opt[1],
+                        style: TextStyle(
+                          fontWeight: _section == opt[0] ? FontWeight.bold : FontWeight.normal,
+                          color: _section == opt[0] ? Colors.white : context.scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
           Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(

@@ -119,10 +119,23 @@ class _BranchAdminsScreenState extends State<BranchAdminsScreen> {
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
-                                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                                leading: CircleAvatar(
+                                  backgroundColor: (('${a['section'] ?? 'boys'}') == 'girls'
+                                          ? context.goldInkColor
+                                          : context.brandColor)
+                                      .withValues(alpha: 0.15),
+                                  child: Icon(
+                                    ('${a['section'] ?? 'boys'}') == 'girls'
+                                        ? Icons.female_outlined
+                                        : Icons.male_outlined,
+                                    color: ('${a['section'] ?? 'boys'}') == 'girls'
+                                        ? context.goldInkColor
+                                        : context.brandColor,
+                                  ),
+                                ),
                                 title: Text('${a['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(
-                                  '${a['username'] ?? ''}'
+                                  'قسم ${('${a['section'] ?? 'boys'}') == 'girls' ? 'البنات' : 'الأولاد'} · ${a['username'] ?? ''}'
                                   '${a['must_change_password'] == true ? ' · لسه مغيرش كلمة السر' : ''}',
                                   style: const TextStyle(fontSize: AppFontSize.caption),
                                 ),

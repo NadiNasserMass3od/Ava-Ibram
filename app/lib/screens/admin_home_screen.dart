@@ -40,11 +40,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   /// فلتر القسم: null = الكل، 'boys' / 'girls'
   String? _section;
 
-  /// الأمين بيبقى مقفول على قسمه من الباك إند، فالفلتر بيظهر لأمين الخدمة والمالك
-  bool get _canPickSection {
-    final role = widget.session.user?.role;
-    return role == 'owner' || role == 'service_admin';
-  }
+
 
   Widget _body() {
     switch (_index) {
@@ -129,40 +125,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  /// فلتر أولاد/بنات — بيغيّر البيانات اللي كل تبويب بيجيبها
-  Widget _sectionRow() {
-    const options = <String?>[null, 'boys', 'girls'];
-    const labels = <String, String>{'': 'الكل', 'boys': 'أولاد', 'girls': 'بنات'};
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: Row(
-        children: [
-          Icon(Icons.call_split, size: AppIconSize.inline, color: context.mutedText),
-          const SizedBox(width: 6),
-          Text('القسم', style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText)),
-          const SizedBox(width: 8),
-          for (final opt in options) ...[
-            ChoiceChip(
-              label: Text(labels[opt ?? ''] ?? 'الكل'),
-              selected: _section == opt,
-              showCheckmark: false,
-              onSelected: (_) => setState(() => _section = opt),
-              labelStyle: TextStyle(
-                fontSize: AppFontSize.caption,
-                fontWeight: _section == opt ? FontWeight.bold : FontWeight.normal,
-                color: _section == opt ? context.scheme.onPrimary : context.scheme.onSurface,
-              ),
-              selectedColor: context.scheme.primary,
-              backgroundColor: context.scheme.surface,
-              side: BorderSide(color: context.hairline),
-            ),
-            const SizedBox(width: 8),
-          ],
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user!;
@@ -171,6 +133,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       appBar: AppBar(
         title: Text('إدارة $branch'),
         actions: [
+          IconButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => FeastsScreen(session: widget.session)),
+            ),
+            icon: const Icon(Icons.cake_outlined),
+            tooltip: 'الأعياد',
+          ),
           IconButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => ProfileScreen(session: widget.session)),
@@ -184,7 +153,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         children: [
           // كارت الترحيب والأرقام اتشال من الشاشة دي بس
           _tabsRow(),
-          if (_canPickSection) _sectionRow(),
+          // فلتر القسم اتشال: الأمين مقفول على قسمه من السيرفر،
+          // والأولاد/بنات كتفصيل للمالك بس
           const Divider(height: 1),
           Expanded(child: _body()),
         ],

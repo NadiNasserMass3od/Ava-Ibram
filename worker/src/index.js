@@ -987,11 +987,13 @@ async function addBranchAdmin(request, sql, branchId, cors) {
     salt,
     iterations: DEFAULT_ITERATIONS,
     phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+    // كل أمين على قسم: أولاد أو بنات
+    section: SECTIONS.has(body.section) ? body.section : 'boys',
     mustChange: true,
   });
   if (!admin) return json({ error: 'server_error' }, 500, cors);
   return json(
-    { admin: { id: admin.id, name: admin.name, username: admin.username }, temp_password: password },
+    { admin: { id: admin.id, name: admin.name, username: admin.username, section: admin.section }, temp_password: password },
     201,
     cors,
   );

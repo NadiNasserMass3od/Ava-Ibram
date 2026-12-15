@@ -623,10 +623,10 @@ export async function listBranchPlaces(sql, branchId, section = null) {
 
 export async function listBranchAdmins(sql, branchId) {
   return await sql`
-    select id, name, username, phone, must_change_password, created_at
+    select id, name, username, phone, must_change_password, created_at, section
     from servants
     where branch_id = ${branchId}::uuid and role = 'branch_admin' and is_active
-    order by created_at
+    order by coalesce(section, 'boys'), created_at
   `;
 }
 

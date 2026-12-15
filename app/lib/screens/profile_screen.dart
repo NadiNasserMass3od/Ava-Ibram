@@ -473,6 +473,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 /// الوضع الغامق/النهاري/حسب التليفون — الاختيار بيتحفظ على الجهاز
 class _ThemeCard extends StatelessWidget {
+  /// زرار اختيار الوضع: المختار خلفية أساسية ونص أبيض، وغير المختار حد واضح ونص غامق
+  Widget _modeButton(
+    BuildContext context,
+    ThemeModeController controller,
+    String label,
+    ThemeMode mode,
+    bool selected,
+  ) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        onTap: selected ? null : () => controller.set(mode),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? context.scheme.primary : context.scheme.surface,
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            border: Border.all(color: selected ? context.scheme.primary : context.hairline, width: selected ? 2 : 1),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: AppFontSize.caption,
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              color: selected ? Colors.white : context.scheme.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = ThemeModeController.current;
@@ -500,26 +533,11 @@ class _ThemeCard extends StatelessWidget {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: controller.isLightSelected ? null : () => controller.set(ThemeMode.light),
-                      child: const Text('نهاري'),
-                    ),
-                  ),
+                  _modeButton(context, controller, 'نهاري', ThemeMode.light, controller.isLightSelected),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: controller.isDarkSelected ? null : () => controller.set(ThemeMode.dark),
-                      child: const Text('غامق'),
-                    ),
-                  ),
+                  _modeButton(context, controller, 'غامق', ThemeMode.dark, controller.isDarkSelected),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: controller.isSystem ? null : () => controller.set(ThemeMode.system),
-                      child: const Text('حسب التليفون'),
-                    ),
-                  ),
+                  _modeButton(context, controller, 'حسب التليفون', ThemeMode.system, controller.isSystem),
                 ],
               ),
             ],
