@@ -6,10 +6,10 @@ import '../ui.dart';
 import 'place_screen.dart';
 
 class PlacesScreen extends StatefulWidget {
-  const PlacesScreen({super.key, required this.session, required this.campaign, required this.isAdmin});
+  const PlacesScreen({super.key, required this.session, this.campaign, required this.isAdmin});
 
   final Session session;
-  final Campaign campaign;
+  final Campaign? campaign;
   final bool isAdmin;
 
   @override
@@ -33,7 +33,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
       _error = null;
     });
     try {
-      final res = await widget.session.api.get('/api/places?campaign_id=${widget.campaign.id}');
+      final id = widget.campaign?.id;
+      final res = await widget.session.api.get(id == null ? '/api/places' : '/api/places?campaign_id=$id');
       final list = (res['places'] as List?) ?? const [];
       if (!mounted) return;
       setState(() {
@@ -52,7 +53,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.campaign.name)),
+      appBar: AppBar(title: Text(widget.campaign?.name ?? 'أماكني')),
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
@@ -67,7 +68,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
                           Icon(Icons.location_off_outlined, size: 40, color: Colors.black38),
                           SizedBox(height: 12),
                           Text(
-                            'مفيش أماكن مسندة ليك في الحملة دي',
+                            'مفيش أماكن مسندة ليك لسه',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.black54),
                           ),
@@ -95,8 +96,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
                                 [
                                   if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
                                   if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
-                                  '${p.peopleCount} نفر',
-                                  if (widget.isAdmin && p.servantName != null) 'مسند لـ ${p.servantName}',
+                                  'أفراد ${p.peopleCount}',
+                                  if (widget.isAdmin && p.servantName != null) 'المسؤول: ${p.servantName}',
                                 ].join(' — '),
                                 style: const TextStyle(fontSize: 12),
                               ),
@@ -112,7 +113,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
                                 await Navigator.of(context).push(MaterialPageRoute(
                                   builder: (_) => PlaceScreen(
                                     session: widget.session,
-                                    campaignId: widget.campaign.id,
+                                    campaignId: widget.campaign?.id,
                                     placeId: p.id,
                                   ),
                                 ));

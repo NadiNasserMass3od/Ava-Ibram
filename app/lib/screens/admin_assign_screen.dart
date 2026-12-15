@@ -4,7 +4,8 @@ import '../models.dart';
 import '../session.dart';
 import '../ui.dart';
 
-/// الإسناد: اختار الحملة، وبعدين وزّع الأماكن على الخدام
+/// الإسناد السنوي: كل مكان ليه خادم أو أكتر، وده بيفضل طول السنة.
+/// الحملة مالهاش علاقة بالإسناد — هي بس اللفة اللي بتتسجل عليها الزيارات.
 class AdminAssignScreen extends StatefulWidget {
   const AdminAssignScreen({super.key, required this.session});
   final Session session;
@@ -14,12 +15,9 @@ class AdminAssignScreen extends StatefulWidget {
 }
 
 class _AdminAssignScreenState extends State<AdminAssignScreen> {
-  List<AdminCampaign> _campaigns = const [];
-  List<PlaceSummary> _places = const [];
+  List<AdminPlace> _places = const [];
   List<ServantRow> _servants = const [];
-  AdminCampaign? _selected;
   bool _loading = true;
-  bool _loadingPlaces = false;
   Object? _error;
 
   @override
@@ -34,25 +32,19 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
       _error = null;
     });
     try {
-      final campRes = await widget.session.api.get('/api/admin/campaigns');
-      final servRes = await widget.session.api.get('/api/admin/servants');
-      final camps = ((campRes['campaigns'] as List?) ?? const [])
-          .map((e) => AdminCampaign.fromJson((e as Map).cast<String, dynamic>()))
-          .toList();
-      final servants = ((servRes['servants'] as List?) ?? const [])
-          .map((e) => ServantRow.fromJson((e as Map).cast<String, dynamic>()))
-          .where((s) => s.active)
-          .toList();
+      final placesRes = await widget.session.api.get('/api/admin/places');
+      final servantsRes = await widget.session.api.get('/api/admin/servants');
       if (!mounted) return;
       setState(() {
-        _campaigns = camps;
-        _servants = servants;
+        _places = ((placesRes['places'] as List?) ?? const [])
+            .map((e) => AdminPlace.fromJson((e as Map).cast<String, dynamic>()))
+            .toList();
+        _servants = ((servantsRes['servants'] as List?) ?? const [])
+            .map((e) => ServantRow.fromJson((e as Map).cast<String, dynamic>()))
+            .where((s) => s.active)
+            .toList();
         _loading = false;
-        _selected = camps.where((c) => !c.closed).isNotEmpty
-            ? camps.firstWhere((c) => !c.closed)
-            : (camps.isNotEmpty ? camps.first : null);
       });
-      if (_selected != null) await _loadPlaces(_selected!);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -62,68 +54,36 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
     }
   }
 
-  Future<void> _loadPlaces(AdminCampaign c) async {
-    setState(() => _loadingPlaces = true);
-    try {
-      final res = await widget.session.api.get('/api/campaigns/${c.id}/places');
-      final list = (res['places'] as List?) ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _places = list.map((e) => PlaceSummary.fromJson((e as Map).cast<String, dynamic>())).toList();
-        _loadingPlaces = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loadingPlaces = false);
-      showError(context, e);
-    }
-  }
-
-  Future<void> _assign(PlaceSummary place) async {
-    final campaign = _selected;
-    if (campaign == null) return;
+  Future<void> _edit(AdminPlace place) async {
     if (_servants.isEmpty) {
-      showInfo(context, 'مفيش خدام على الفرع. اعمل خدام الأول من تبويب الخدام.');
+      showInfo(context, 'مفيش خدام على الفرع. ضيف خدام الأول من تبويب الخدام.');
       return;
     }
-    final servant = await showModalBottomSheet<ServantRow>(
+    final current = place.servants.map((s) => s.id).toSet();
+    final chosen = await showModalBottomSheet<Set<String>>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'تسند «${place.address}» لمين؟',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            for (final s in _servants)
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(s.name),
-                subtitle: Text(s.roleLabel, style: const TextStyle(fontSize: 12)),
-                trailing: place.servantName != null && place.servantName!.contains(s.name)
-                    ? const Icon(Icons.check, color: kBrand)
-                    : null,
-                onTap: () => Navigator.of(ctx).pop(s),
-              ),
-          ],
-        ),
+      isScrollControlled: true,
+      builder: (ctx) => _ServantPicker(
+        title: 'مين مسؤول عن ${place.address}؟',
+        servants: _servants,
+        selected: current,
       ),
     );
-    if (servant == null || !mounted) return;
+    if (chosen == null || !mounted) return;
+
+    final toAdd = chosen.difference(current);
+    final toRemove = current.difference(chosen);
     try {
-      await widget.session.api.post('/api/assignments', {
-        'campaign_id': campaign.id,
-        'place_id': place.id,
-        'servant_id': servant.id,
-      });
+      for (final id in toAdd) {
+        await widget.session.api.post('/api/admin/places/${place.id}/servants', {'servant_id': id});
+      }
+      for (final id in toRemove) {
+        await widget.session.api.post('/api/admin/places/${place.id}/servants/$id/remove', {});
+      }
       if (!mounted) return;
-      showInfo(context, 'اتسند المكان لـ${servant.name}');
-      await _loadPlaces(campaign);
+      showInfo(context, 'اتحفظ الإسناد');
+      await _load();
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -133,98 +93,116 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return ErrorView(error: _error!, onRetry: _load);
-    if (_campaigns.isEmpty) {
+    if (_places.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'افتح حملة الأول من تبويب الحملات، وبعدها وزّع الأماكن هنا.',
+            'مفيش أماكن على الفرع.\nضيف الأماكن الأول من تبويب الأماكن.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.black54),
           ),
         ),
       );
     }
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: DropdownButtonFormField<String>(
-            initialValue: _selected?.id,
-            decoration: const InputDecoration(
-              labelText: 'الحملة',
-              border: OutlineInputBorder(),
-              isDense: true,
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: _places.length + 1,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
+              child: Text(
+                'الإسناد بيفضل طول السنة. اضغط على المكان واختار المسؤولين عنه.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            );
+          }
+          final p = _places[i - 1];
+          final names = p.servants.map((s) => s.name).toList();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: Icon(
+                names.isEmpty ? Icons.person_off_outlined : Icons.people_outline,
+                color: names.isEmpty ? Colors.black38 : kBrand,
+              ),
+              title: Text(p.address, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                [
+                  if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
+                  names.isEmpty ? 'مفيش مسؤول' : 'المسؤول: ${names.join('، ')}',
+                  'أفراد ${p.people}',
+                ].join(' · '),
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.edit_outlined, size: 20),
+              onTap: () => _edit(p),
             ),
-            items: [
-              for (final c in _campaigns)
-                DropdownMenuItem(value: c.id, child: Text(c.closed ? '${c.name} (مقفولة)' : c.name)),
-            ],
-            onChanged: (v) {
-              AdminCampaign? c;
-              for (final e in _campaigns) {
-                if (e.id == v) c = e;
-              }
-              if (c == null) return;
-              setState(() {
-                _selected = c;
-                _places = const [];
-              });
-              _loadPlaces(c);
-            },
-          ),
-        ),
-        Expanded(
-          child: _loadingPlaces
-              ? const Center(child: CircularProgressIndicator())
-              : _places.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'مفيش أماكن على الفرع لسه.\nضيفها من تبويب الأماكن والنفر.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54),
-                        ),
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        if (_selected != null) await _loadPlaces(_selected!);
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ServantPicker extends StatefulWidget {
+  const _ServantPicker({required this.title, required this.servants, required this.selected});
+  final String title;
+  final List<ServantRow> servants;
+  final Set<String> selected;
+
+  @override
+  State<_ServantPicker> createState() => _ServantPickerState();
+}
+
+class _ServantPickerState extends State<_ServantPicker> {
+  late final Set<String> _chosen = {...widget.selected};
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final s in widget.servants)
+                    CheckboxListTile(
+                      value: _chosen.contains(s.id),
+                      title: Text(s.name),
+                      subtitle: Text(s.roleLabel, style: const TextStyle(fontSize: 12)),
+                      onChanged: (v) {
+                        setState(() {
+                          if (v == true) {
+                            _chosen.add(s.id);
+                          } else {
+                            _chosen.remove(s.id);
+                          }
+                        });
                       },
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _places.length,
-                        itemBuilder: (context, i) {
-                          final p = _places[i];
-                          final assigned = p.servantName != null && p.servantName!.isNotEmpty;
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: Icon(
-                                assigned ? Icons.check_circle_outline : Icons.radio_button_unchecked,
-                                color: assigned ? kBrand : Colors.black38,
-                              ),
-                              title: Text(p.address, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text(
-                                [
-                                  if (p.floor != null && p.floor!.isNotEmpty) 'دور ${p.floor}',
-                                  if (p.apartmentNo != null && p.apartmentNo!.isNotEmpty) 'شقة ${p.apartmentNo}',
-                                  assigned ? 'مسند لـ ${p.servantName}' : 'مش مسند لحد',
-                                  'نفر ${p.peopleCount}',
-                                  if (p.done) 'اتفتقد',
-                                ].join(' · '),
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              trailing: const Icon(Icons.person_add_alt_1, size: 20),
-                              onTap: () => _assign(p),
-                            ),
-                          );
-                        },
-                      ),
                     ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(_chosen),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              child: const Text('احفظ'),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

@@ -39,10 +39,7 @@ create table if not exists servants (
 );
 create unique index if not exists servants_username_key on servants (lower(username));
 create index if not exists servants_branch_idx on servants (branch_id);
--- أمين خدمة واحد شغّال لكل فرع
-create unique index if not exists servants_one_admin_per_branch
-  on servants (branch_id)
-  where role = 'branch_admin' and is_active;
+-- الفرع ممكن يكون ليه أكتر من مسؤول (اتفتح في الهجرة ٠٠٣)
 
 -- ٣. المكان (الشقة)
 create table if not exists places (
@@ -119,7 +116,7 @@ create index if not exists assignments_servant_idx on assignments (campaign_id, 
 -- client_id بيتولد على الموبايل عشان لو النت قطع والإرسال اتكرر مايتعملش زيارتين
 create table if not exists visits (
   id uuid primary key default gen_random_uuid(),
-  assignment_id uuid not null references assignments(id) on delete cascade,
+  assignment_id uuid references assignments(id) on delete cascade, -- الإسناد السنوي بقى على المكان، فده اختياري
   campaign_id uuid not null references campaigns(id) on delete cascade,
   place_id uuid not null references places(id),
   servant_id uuid not null references servants(id),
@@ -139,6 +136,15 @@ create table if not exists visit_people (
 );
 
 -- ٨. حضور الخدام
+-- يوم حضور: الأمين بيفتح يوم جديد، وبيتسجل فيه حالة كل خادم
+create table if not exists attendance_days (
+  branch_id uuid not null references branches(id) on delete cascade,
+  day date not null,
+  created_by uuid references servants(id),
+  created_at timestamptz not null default now(),
+  primary key (branch_id, day)
+);
+
 create table if not exists attendance (
   id uuid primary key default gen_random_uuid(),
   servant_id uuid not null references servants(id) on delete cascade,

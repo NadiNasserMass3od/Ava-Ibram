@@ -48,34 +48,34 @@ export async function updatePassword(sql, id, hash, salt, iterations) {
   return rows[0] ?? null;
 }
 
-// الحملات المفتوحة اللي عليها إسناد للخادم ده، وأعداده محسوبة على السيرفر
+// الحملات المفتوحة للخادم. أماكنه بتيجي من الإسناد السنوي (place_servants)،
+// والحملة بقت مجرد لفة بتاريخ فتح وقفل بيسجل عليها زياراته.
 export async function openCampaignsForServant(sql, servantId, branchId, today) {
   const rows = await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status,
            (c.ends_on < ${today}::date) as ended,
-           (select count(distinct a.place_id) from assignments a
-             where a.campaign_id = c.id and a.servant_id = ${servantId}::uuid)::int as places_total,
+           (select count(*) from place_servants ps
+              join places p on p.id = ps.place_id
+             where ps.servant_id = ${servantId}::uuid and p.is_active)::int as places_total,
            (select count(distinct v.place_id) from visits v
-             where v.campaign_id = c.id
-               and v.place_id in (select a.place_id from assignments a
-                                   where a.campaign_id = c.id and a.servant_id = ${servantId}::uuid))::int as places_done
+             where v.campaign_id = c.id and v.servant_id = ${servantId}::uuid)::int as places_done
     from campaigns c
     where c.status = 'open'
-      and c.branch_id = ${branchId}::uuid
-      and exists (select 1 from assignments a where a.campaign_id = c.id and a.servant_id = ${servantId}::uuid)
+      and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid)
     order by c.starts_on desc, c.name
   `;
   return rows.map(withProgress);
 }
 
-// نفس الحاجة للأمين: كل حملات الفرع (أو كل الفروع لو service_admin)
 export async function openCampaignsForAdmin(sql, branchId, today) {
   const rows = await sql`
     select c.id, c.name, c.starts_on, c.ends_on, c.status, c.branch_id, b.name as branch_name,
            (c.ends_on < ${today}::date) as ended,
-           (select count(distinct a.place_id) from assignments a where a.campaign_id = c.id)::int as places_total,
+           (select count(*) from places p where p.is_active and p.branch_id = c.branch_id)::int as places_total,
            (select count(distinct v.place_id) from visits v where v.campaign_id = c.id)::int as places_done,
-           (select count(distinct a.servant_id) from assignments a where a.campaign_id = c.id)::int as servants_count
+           (select count(distinct ps.servant_id)
+              from place_servants ps join places p on p.id = ps.place_id
+             where p.branch_id = c.branch_id)::int as servants_count
     from campaigns c
     join branches b on b.id = c.branch_id
     where c.status = 'open'
@@ -95,39 +95,41 @@ function withProgress(r) {
   };
 }
 
+// أماكن الخادم من الإسناد السنوي. لو في حملة، بنحسب الزيارة اللي جواها.
 export async function listPlacesForServant(sql, campaignId, servantId) {
   return await sql`
-    select p.id, p.address, p.floor, p.apartment_no,
+    select p.id, p.address, p.floor, p.apartment_no, p.lat, p.lon, p.notes,
            (select count(*) from people pp where pp.place_id = p.id and pp.is_active)::int as people_count,
            lv.visited_at,
            (lv.visited_at is not null) as done,
            (select string_agg(distinct s2.name, '، ')
-              from assignments a2 join servants s2 on s2.id = a2.servant_id
-             where a2.campaign_id = ${campaignId}::uuid
-               and a2.place_id = p.id
-               and a2.servant_id <> ${servantId}::uuid) as companions
-    from assignments a
-    join places p on p.id = a.place_id
+              from place_servants ps2 join servants s2 on s2.id = ps2.servant_id
+             where ps2.place_id = p.id and ps2.servant_id <> ${servantId}::uuid) as companions
+    from place_servants ps
+    join places p on p.id = ps.place_id
     left join lateral (
       select max(v.visited_at) as visited_at
       from visits v
-      where v.campaign_id = ${campaignId}::uuid and v.place_id = p.id
+      where v.place_id = p.id
+        and v.servant_id = ${servantId}::uuid
+        and (${campaignId}::uuid is null or v.campaign_id = ${campaignId}::uuid)
     ) lv on true
-    where a.campaign_id = ${campaignId}::uuid
-      and a.servant_id = ${servantId}::uuid
+    where ps.servant_id = ${servantId}::uuid
+      and p.is_active
     order by p.address
   `;
 }
 
 export async function listPlacesForAdmin(sql, campaignId, branchId) {
   return await sql`
-    select p.id, p.address, p.floor, p.apartment_no,
+    select p.id, p.address, p.floor, p.apartment_no, p.lat, p.lon, p.notes,
            (select count(*) from people pp where pp.place_id = p.id and pp.is_active)::int as people_count,
            (select string_agg(distinct s2.name, '، ')
-              from assignments a2 join servants s2 on s2.id = a2.servant_id
-             where a2.campaign_id = ${campaignId}::uuid and a2.place_id = p.id) as servant_name,
+              from place_servants ps join servants s2 on s2.id = ps.servant_id
+             where ps.place_id = p.id) as servant_name,
            (select max(v.visited_at) from visits v
-             where v.campaign_id = ${campaignId}::uuid and v.place_id = p.id) as visited_at
+             where v.place_id = p.id
+               and (${campaignId}::uuid is null or v.campaign_id = ${campaignId}::uuid)) as visited_at
     from places p
     where p.is_active
       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
@@ -135,23 +137,20 @@ export async function listPlacesForAdmin(sql, campaignId, branchId) {
   `;
 }
 
-// بيرجع صف بس لو المكان فعلاً مسند للخادم ده في الحملة دي (أساسي أو معاه). غير كده null.
 export async function placeForServant(sql, campaignId, placeId, servantId) {
   const rows = await sql`
-    select a.id as assignment_id, a.servant_id, a.is_primary,
+    select ps.servant_id, ps.is_primary,
            p.id, p.address, p.floor, p.apartment_no, p.lat, p.lon, p.accuracy_m, p.notes,
            c.id as campaign_id, c.name as campaign_name, c.status as campaign_status, c.ends_on as campaign_ends_on,
            (select string_agg(distinct s2.name, '، ')
-              from assignments a2 join servants s2 on s2.id = a2.servant_id
-             where a2.campaign_id = a.campaign_id
-               and a2.place_id = a.place_id
-               and a2.servant_id <> a.servant_id) as companions
-    from assignments a
-    join places p on p.id = a.place_id
-    join campaigns c on c.id = a.campaign_id
-    where a.campaign_id = ${campaignId}::uuid
-      and a.place_id = ${placeId}::uuid
-      and a.servant_id = ${servantId}::uuid
+              from place_servants ps2 join servants s2 on s2.id = ps2.servant_id
+             where ps2.place_id = p.id and ps2.servant_id <> ps.servant_id) as companions
+    from place_servants ps
+    join places p on p.id = ps.place_id
+    left join campaigns c on c.id = ${campaignId}::uuid
+    where ps.place_id = ${placeId}::uuid
+      and ps.servant_id = ${servantId}::uuid
+      and p.is_active
     limit 1
   `;
   return rows[0] ?? null;
@@ -159,18 +158,15 @@ export async function placeForServant(sql, campaignId, placeId, servantId) {
 
 export async function placeForAdmin(sql, campaignId, placeId, branchId) {
   const rows = await sql`
-    select a.id as assignment_id, a.servant_id, a.is_primary, a.servant_name,
+    select (select ps.servant_id from place_servants ps
+             where ps.place_id = p.id order by ps.is_primary desc limit 1) as servant_id,
+           (select string_agg(s.name, '، ' order by s.name)
+              from place_servants ps join servants s on s.id = ps.servant_id
+             where ps.place_id = p.id) as servant_name,
            p.id, p.address, p.floor, p.apartment_no, p.lat, p.lon, p.accuracy_m, p.notes,
            c.id as campaign_id, c.name as campaign_name, c.status as campaign_status, c.ends_on as campaign_ends_on
     from places p
-    join campaigns c on c.id = ${campaignId}::uuid
-    left join lateral (
-      select a2.id, a2.servant_id, a2.is_primary, s.name as servant_name
-      from assignments a2 join servants s on s.id = a2.servant_id
-      where a2.campaign_id = c.id and a2.place_id = p.id
-      order by a2.is_primary desc, a2.created_at asc
-      limit 1
-    ) a on true
+    left join campaigns c on c.id = ${campaignId}::uuid
     where p.id = ${placeId}::uuid
       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
     limit 1
@@ -187,7 +183,7 @@ export async function listPeople(sql, placeId) {
   `;
 }
 
-export async function lastVisit(sql, assignmentId) {
+export async function lastVisit(sql, placeId, campaignId) {
   const rows = await sql`
     select v.id, v.visited_at, v.notes,
            coalesce((
@@ -196,14 +192,14 @@ export async function lastVisit(sql, assignmentId) {
              where vp.visit_id = v.id
            ), '[]'::json) as present
     from visits v
-    where v.assignment_id = ${assignmentId}::uuid
+    where v.place_id = ${placeId}::uuid
+      and (${campaignId}::uuid is null or v.campaign_id = ${campaignId}::uuid)
     order by v.visited_at desc
     limit 1
   `;
   return rows[0] ?? null;
 }
 
-// client_id بيمنع تكرار الزيارة لو الطلب اتبعت مرتين
 export async function insertVisit(sql, { assignmentId, campaignId, placeId, servantId, notes, clientId }) {
   const rows = await sql`
     insert into visits (assignment_id, campaign_id, place_id, servant_id, notes, client_id)
@@ -291,46 +287,32 @@ export async function getCampaign(sql, campaignId, branchId) {
   return rows[0] ?? null;
 }
 
-// الإسناد الأساسي: مكان واحد في الحملة ليه خادم أساسي واحد (لو أسندت لغيره بيستبدله).
-// الإسناد الثاني: خادم تاني معاه على نفس المكان، بحد أقصى اتنين للمكان.
-export async function upsertAssignment(sql, { campaignId, placeId, servantId, assignedBy, branchId, isPrimary = true }) {
-  if (isPrimary) {
-    const rows = await sql`
-      insert into assignments (campaign_id, place_id, servant_id, is_primary, assigned_by)
-      select ${campaignId}::uuid, ${placeId}::uuid, ${servantId}::uuid, true, ${assignedBy}::uuid
-      where exists (select 1 from places p
-                     where p.id = ${placeId}::uuid and p.is_active
-                       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid))
-        and exists (select 1 from servants s
-                     where s.id = ${servantId}::uuid and s.is_active
-                       and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))
-        and exists (select 1 from campaigns c
-                     where c.id = ${campaignId}::uuid and c.status = 'open'
-                       and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid))
-      on conflict (campaign_id, place_id) where is_primary
-      do update set servant_id = excluded.servant_id, assigned_by = excluded.assigned_by
-      returning id, campaign_id, place_id, servant_id, is_primary
-    `;
-    return rows[0] ?? null;
-  }
+// الإسناد السنوي: المكان لخادم أو أكتر، ومش مربوط بحملة
+export async function assignPlaceServant(sql, { placeId, servantId, branchId, isPrimary = false }) {
   const rows = await sql`
-    insert into assignments (campaign_id, place_id, servant_id, is_primary, assigned_by)
-    select ${campaignId}::uuid, ${placeId}::uuid, ${servantId}::uuid, false, ${assignedBy}::uuid
-    where exists (select 1 from assignments a
-                   where a.campaign_id = ${campaignId}::uuid and a.place_id = ${placeId}::uuid and a.is_primary)
-      and (select count(*) from assignments a
-            where a.campaign_id = ${campaignId}::uuid and a.place_id = ${placeId}::uuid) < 2
-      and exists (select 1 from places p
+    insert into place_servants (place_id, servant_id, is_primary)
+    select ${placeId}::uuid, ${servantId}::uuid, ${isPrimary}
+    where exists (select 1 from places p
                    where p.id = ${placeId}::uuid and p.is_active
                      and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid))
       and exists (select 1 from servants s
                    where s.id = ${servantId}::uuid and s.is_active
                      and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))
-      and exists (select 1 from campaigns c
-                   where c.id = ${campaignId}::uuid and c.status = 'open'
-                     and (${branchId}::uuid is null or c.branch_id = ${branchId}::uuid))
-    on conflict do nothing
-    returning id, campaign_id, place_id, servant_id, is_primary
+    on conflict (place_id, servant_id) do update set is_primary = excluded.is_primary
+    returning place_id, servant_id, is_primary
+  `;
+  return rows[0] ?? null;
+}
+
+export async function unassignPlaceServant(sql, { placeId, servantId, branchId }) {
+  const rows = await sql`
+    delete from place_servants ps
+     using places p
+     where ps.place_id = p.id
+       and ps.place_id = ${placeId}::uuid
+       and ps.servant_id = ${servantId}::uuid
+       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
+    returning ps.place_id
   `;
   return rows[0] ?? null;
 }
@@ -351,12 +333,16 @@ export async function listServants(sql, branchId) {
 export async function listBranchesWithStats(sql) {
   return await sql`
     select b.id, b.name, b.responsible_name, b.phone,
+           (select string_agg(s.name, '، ' order by s.name) from servants s
+             where s.branch_id = b.id and s.role = 'branch_admin' and s.is_active) as admin_names,
+           (select count(*) from servants s
+             where s.branch_id = b.id and s.role = 'branch_admin' and s.is_active)::int as admins_count,
            (select s.name from servants s
              where s.branch_id = b.id and s.role = 'branch_admin' and s.is_active
-             order by s.created_at desc limit 1) as admin_name,
+             order by s.created_at limit 1) as admin_name,
            (select s.username from servants s
              where s.branch_id = b.id and s.role = 'branch_admin' and s.is_active
-             order by s.created_at desc limit 1) as admin_username,
+             order by s.created_at limit 1) as admin_username,
            (select count(*) from places p where p.branch_id = b.id and p.is_active)::int as places,
            (select count(*) from people pe join places p on p.id = pe.place_id
              where p.branch_id = b.id and pe.is_active)::int as people,
@@ -548,10 +534,82 @@ export async function countOwners(sql) {
 export async function listBranchPlaces(sql, branchId) {
   return await sql`
     select p.id, p.address, p.floor, p.apartment_no, p.lat, p.lon, p.is_active,
-           (select count(*) from people pe where pe.place_id = p.id and pe.is_active)::int as people
+           (select count(*) from people pe where pe.place_id = p.id and pe.is_active)::int as people,
+           coalesce((
+             select json_agg(json_build_object('id', s.id, 'name', s.name) order by s.name)
+             from place_servants ps join servants s on s.id = ps.servant_id
+             where ps.place_id = p.id
+           ), '[]'::json) as servants
     from places p
     where p.is_active
       and (${branchId}::uuid is null or p.branch_id = ${branchId}::uuid)
     order by p.address
+  `;
+}
+
+
+// ---------- مسؤولو الفرع (أكتر من واحد) ----------
+
+export async function listBranchAdmins(sql, branchId) {
+  return await sql`
+    select id, name, username, phone, must_change_password, created_at
+    from servants
+    where branch_id = ${branchId}::uuid and role = 'branch_admin' and is_active
+    order by created_at
+  `;
+}
+
+export async function deactivateBranchAdmin(sql, branchId, servantId) {
+  const rows = await sql`
+    update servants
+       set is_active = false, token_version = token_version + 1
+     where id = ${servantId}::uuid
+       and branch_id = ${branchId}::uuid
+       and role = 'branch_admin'
+       and is_active
+    returning id, name
+  `;
+  return rows[0] ?? null;
+}
+
+// ---------- أيام الحضور ----------
+
+export async function ensureAttendanceDay(sql, { branchId, day, createdBy }) {
+  const rows = await sql`
+    insert into attendance_days (branch_id, day, created_by)
+    select ${branchId}::uuid, ${day}::date, ${createdBy}::uuid
+    where ${branchId}::uuid is not null
+    on conflict (branch_id, day) do nothing
+    returning day
+  `;
+  return rows[0] ?? null;
+}
+
+export async function listAttendanceDays(sql, branchId) {
+  return await sql`
+    with days as (
+      select d.day from attendance_days d
+       where (${branchId}::uuid is null or d.branch_id = ${branchId}::uuid)
+      union
+      select a.day from attendance a
+        join servants s on s.id = a.servant_id
+       where (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+    )
+    select days.day,
+           (select count(*) from attendance a join servants s on s.id = a.servant_id
+             where a.day = days.day and a.status = 'present'
+               and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))::int as present,
+           (select count(*) from attendance a join servants s on s.id = a.servant_id
+             where a.day = days.day and a.status = 'absent'
+               and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))::int as absent,
+           (select count(*) from attendance a join servants s on s.id = a.servant_id
+             where a.day = days.day and a.status = 'excused'
+               and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))::int as excused,
+           (select count(*) from servants s
+             where s.is_active and s.role in ('servant', 'branch_admin')
+               and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid))::int as total
+    from days
+    order by days.day desc
+    limit 120
   `;
 }

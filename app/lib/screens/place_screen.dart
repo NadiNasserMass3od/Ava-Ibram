@@ -12,12 +12,12 @@ class PlaceScreen extends StatefulWidget {
   const PlaceScreen({
     super.key,
     required this.session,
-    required this.campaignId,
+    this.campaignId,
     required this.placeId,
   });
 
   final Session session;
-  final String campaignId;
+  final String? campaignId;
   final String placeId;
 
   @override
@@ -42,7 +42,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
       _error = null;
     });
     try {
-      final res = await widget.session.api.get('/api/places/${widget.placeId}?campaign_id=${widget.campaignId}');
+      final cid = widget.campaignId;
+      final res = await widget.session.api
+          .get(cid == null ? '/api/places/${widget.placeId}' : '/api/places/${widget.placeId}?campaign_id=$cid');
       if (!mounted) return;
       setState(() {
         _place = PlaceDetail.fromJson(res);
@@ -113,8 +115,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
   Future<void> _openVisit() async {
     final p = _place;
     if (p == null) return;
+    final cid = widget.campaignId;
+    if (cid == null) {
+      showInfo(context, 'اختار لفة مفتوحة الأول عشان تسجّل زيارة');
+      return;
+    }
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => VisitScreen(session: widget.session, campaignId: widget.campaignId, place: p),
+      builder: (_) => VisitScreen(session: widget.session, campaignId: cid, place: p),
     ));
     if (saved == true) _load();
   }
@@ -207,9 +214,11 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 if (!p.campaignOpen) ...[
                   const SizedBox(height: 10),
                   Text(
-                    p.campaignEnded
-                        ? 'الحملة خلص تاريخها، التسجيل مقفول. كلّم أمين الخدمة لو محتاج يمددها.'
-                        : 'الحملة اتقفلت، التسجيل مقفول.',
+                    p.campaignName.isEmpty
+                        ? 'مفيش لفة مفتوحة دلوقتي، فمش هينفع تسجّل زيارة. بيانات المكان بتتعدل عادي.'
+                        : p.campaignEnded
+                            ? 'اللفة خلص تاريخها، التسجيل مقفول. كلّم أمين الفرع لو محتاج يمددها.'
+                            : 'اللفة اتقفلت، التسجيل مقفول.',
                     style: const TextStyle(fontSize: 12, color: Colors.orange),
                   ),
                 ],
@@ -220,7 +229,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 if (!p.isAssigned) ...[
                   const SizedBox(height: 10),
                   Text(
-                    p.servantName == null ? 'المكان ده مش مسند لحد.' : 'المكان مسند لـ ${p.servantName}.',
+                    p.servantName == null ? 'المكان ده مش مسند لحد.' : 'المسؤول عن المكان: ${p.servantName}.',
                     style: const TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                 ],

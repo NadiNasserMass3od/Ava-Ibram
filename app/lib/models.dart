@@ -153,6 +153,7 @@ class PlaceDetail {
     this.accuracyM,
     this.notes,
     this.assignmentId,
+    this.assigned = false,
     this.servantName,
     required this.people,
     this.lastVisit,
@@ -172,6 +173,7 @@ class PlaceDetail {
   final double? accuracyM;
   final String? notes;
   final String? assignmentId;
+  final bool assigned;
   final String? servantName;
   final List<Person> people;
   final VisitInfo? lastVisit;
@@ -182,14 +184,14 @@ class PlaceDetail {
   final bool visitsOpen;
 
   bool get hasLocation => lat != null && lon != null;
-  bool get isAssigned => assignmentId != null;
+  bool get isAssigned => assigned;
 
   /// التسجيل مفتوح طول ما الحملة مفتوحة وتاريخها ماعدّاش
   bool get campaignOpen => campaignStatus == 'open' && !campaignEnded;
 
   factory PlaceDetail.fromJson(Map<String, dynamic> j) {
     final place = (j['place'] as Map).cast<String, dynamic>();
-    final campaign = (j['campaign'] as Map).cast<String, dynamic>();
+    final campaign = (j['campaign'] as Map?)?.cast<String, dynamic>();
     return PlaceDetail(
       id: '${place['id']}',
       address: '${place['address'] ?? ''}',
@@ -200,16 +202,17 @@ class PlaceDetail {
       accuracyM: place['accuracy_m'] == null ? null : (place['accuracy_m'] as num).toDouble(),
       notes: place['notes'] as String?,
       assignmentId: place['assignment_id'] as String?,
+      assigned: place['assigned'] != false,
       servantName: place['servant_name'] as String?,
       people: ((j['people'] as List?) ?? const [])
           .map((e) => Person.fromJson((e as Map).cast<String, dynamic>()))
           .toList(),
       lastVisit: j['last_visit'] == null ? null : VisitInfo.fromJson((j['last_visit'] as Map).cast<String, dynamic>()),
-      campaignName: '${campaign['name'] ?? ''}',
-      campaignStatus: '${campaign['status'] ?? ''}',
+      campaignName: '${campaign?['name'] ?? ''}',
+      campaignStatus: '${campaign?['status'] ?? ''}',
       companions: place['companions'] as String?,
-      campaignEnded: campaign['ended'] == true,
-      visitsOpen: campaign['visits_open'] != false,
+      campaignEnded: campaign?['ended'] == true,
+      visitsOpen: campaign?['visits_open'] != false,
     );
   }
 }
@@ -222,6 +225,8 @@ class BranchSummary {
     this.phone,
     this.adminName,
     this.adminUsername,
+    this.adminNames,
+    this.adminsCount = 0,
     this.places = 0,
     this.people = 0,
     this.servants = 0,
@@ -235,13 +240,15 @@ class BranchSummary {
   final String? phone;
   final String? adminName;
   final String? adminUsername;
+  final String? adminNames;
+  final int adminsCount;
   final int places;
   final int people;
   final int servants;
   final int campaigns;
   final int visits;
 
-  bool get hasAdmin => adminName != null && adminName!.isNotEmpty;
+  bool get hasAdmin => adminsCount > 0 || (adminName != null && adminName!.isNotEmpty);
 
   factory BranchSummary.fromJson(Map<String, dynamic> j) => BranchSummary(
         id: '${j['id']}',
@@ -250,6 +257,8 @@ class BranchSummary {
         phone: j['phone'] as String?,
         adminName: j['admin_name'] as String?,
         adminUsername: j['admin_username'] as String?,
+        adminNames: j['admin_names'] as String?,
+        adminsCount: _int(j['admins_count']),
         places: _int(j['places']),
         people: _int(j['people']),
         servants: _int(j['servants']),
@@ -384,6 +393,7 @@ class AdminPlace {
     this.apartmentNo,
     this.people = 0,
     this.hasLocation = false,
+    this.servants = const [],
   });
 
   final String id;
@@ -392,6 +402,7 @@ class AdminPlace {
   final String? apartmentNo;
   final int people;
   final bool hasLocation;
+  final List<AdminPlaceServant> servants;
 
   factory AdminPlace.fromJson(Map<String, dynamic> j) => AdminPlace(
         id: '${j['id']}',
@@ -400,5 +411,18 @@ class AdminPlace {
         apartmentNo: j['apartment_no'] as String?,
         people: _int(j['people']),
         hasLocation: j['lat'] != null && j['lon'] != null,
+        servants: ((j['servants'] as List?) ?? const [])
+            .map((e) => AdminPlaceServant.fromJson((e as Map).cast<String, dynamic>()))
+            .toList(),
       );
+}
+
+/// مسؤول المكان في الإسناد السنوي
+class AdminPlaceServant {
+  AdminPlaceServant({required this.id, required this.name});
+  final String id;
+  final String name;
+
+  factory AdminPlaceServant.fromJson(Map<String, dynamic> j) =>
+      AdminPlaceServant(id: '${j['id']}', name: '${j['name'] ?? ''}');
 }

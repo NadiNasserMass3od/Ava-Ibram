@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../api.dart';
 import '../models.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'branch_admins_screen.dart';
 import 'create_branch_screen.dart';
 import 'profile_screen.dart';
-import 'set_admin_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key, required this.session});
@@ -58,37 +57,11 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     if (created == true) _load();
   }
 
-  Future<void> _setAdmin(BranchSummary branch) async {
-    final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => SetAdminScreen(session: widget.session, branch: branch)),
+  Future<void> _openAdmins(BranchSummary branch) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => BranchAdminsScreen(session: widget.session, branch: branch)),
     );
-    if (done == true) _load();
-  }
-
-  Future<void> _disableAdmin(BranchSummary branch) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تعطيل أمين الفرع'),
-        content: Text(
-          'هيتعطّل حساب «${branch.adminName}» ومش هيقدر يدخل تاني.\n'
-          'بيانات الفرع (الأماكن والنفر والخدام وسجل الافتقاد) هتفضل زي ما هي.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('لا')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('أيوه')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await widget.session.api.post('/api/owner/branches/${branch.id}/admin/disable', {});
-      messenger.showSnackBar(const SnackBar(content: Text('اتعطّل حساب الأمين، والبيانات زي ما هي')));
-      _load();
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'حصلت مشكلة: $e')));
-    }
+    _load();
   }
 
   @override
@@ -131,7 +104,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                           child: Row(
                             children: [
                               _Stat(label: 'فروع', value: _overview.branches),
-                              _Stat(label: 'أمناء', value: _overview.admins),
+                              _Stat(label: 'مسؤولين', value: _overview.admins),
                               _Stat(label: 'خدام', value: _overview.servants),
                               _Stat(label: 'زيارات', value: _overview.visits),
                             ],
@@ -152,7 +125,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                                 Text('مفيش فروع لسه', style: TextStyle(fontWeight: FontWeight.bold)),
                                 SizedBox(height: 4),
                                 Text(
-                                  'ابدأ بزرار «فرع جديد»، وبعدها عيّن أمين خدمة للفرع.',
+                                  'ابدأ بزرار «فرع جديد»، وبعدها عيّن مسؤول للفرع.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(fontSize: 13, color: Colors.black54),
                                 ),
@@ -161,11 +134,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                           ),
                         )
                       else
-                        ..._branches.map((b) => _BranchCard(
-                              branch: b,
-                              onSetAdmin: () => _setAdmin(b),
-                              onDisable: b.hasAdmin ? () => _disableAdmin(b) : null,
-                            )),
+                        ..._branches.map((b) => _BranchCard(branch: b, onAdmins: () => _openAdmins(b))),
                     ],
                   ),
       ),
@@ -192,10 +161,9 @@ class _Stat extends StatelessWidget {
 }
 
 class _BranchCard extends StatelessWidget {
-  const _BranchCard({required this.branch, required this.onSetAdmin, this.onDisable});
+  const _BranchCard({required this.branch, required this.onAdmins});
   final BranchSummary branch;
-  final VoidCallback onSetAdmin;
-  final VoidCallback? onDisable;
+  final VoidCallback onAdmins;
 
   @override
   Widget build(BuildContext context) {
@@ -218,57 +186,68 @@ class _BranchCard extends StatelessWidget {
             if (branch.responsibleName != null && branch.responsibleName!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text('المسؤول: ${branch.responsibleName}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                child: Text(
+                  'المسؤول عن الفرع: ${branch.responsibleName}',
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
               ),
             const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: branch.hasAdmin ? kBrand.withValues(alpha: 0.07) : Colors.orange.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(10),
+                color: kBrand.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
-                  Icon(branch.hasAdmin ? Icons.badge_outlined : Icons.person_off_outlined, size: 18),
+                  const Icon(Icons.people_outline, size: 18, color: kBrand),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      branch.hasAdmin
-                          ? 'أمين الخدمة: ${branch.adminName} (${branch.adminUsername})'
-                          : 'مفيش أمين خدمة على الفرع ده',
-                      style: const TextStyle(fontSize: 13),
+                      branch.adminsCount == 0
+                          ? 'مفيش مسؤول على الفرع'
+                          : 'المسؤولين (${branch.adminsCount}): ${branch.adminNames ?? ''}',
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              children: [
-                Text('${branch.places} مكان', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text('${branch.people} نفر', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text('${branch.servants} خادم', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text('${branch.visits} زيارة', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-              ],
-            ),
-            const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: onSetAdmin,
-                    child: Text(branch.hasAdmin ? 'تغيير الأمين' : 'تعيين أمين'),
-                  ),
-                ),
-                if (onDisable != null) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton(onPressed: onDisable, child: const Text('تعطيل')),
-                ],
+                _MiniStat(label: 'أماكن', value: branch.places),
+                _MiniStat(label: 'أفراد', value: branch.people),
+                _MiniStat(label: 'خدام', value: branch.servants),
+                _MiniStat(label: 'زيارات', value: branch.visits),
               ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: onAdmins,
+              icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+              label: const Text('إدارة المسؤولين'),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(label, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+        ],
       ),
     );
   }

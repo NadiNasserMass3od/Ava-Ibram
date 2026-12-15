@@ -165,6 +165,28 @@ export async function handle(request, env, sql, now = new Date()) {
       return json({ branch }, 201, cors);
     }
 
+    m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admins$/);
+    if (m && request.method === 'GET') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+      const branch = await repo.getBranch(sql, m[1]);
+      if (!branch) return json({ error: 'not_found' }, 404, cors);
+      return json({ admins: await repo.listBranchAdmins(sql, m[1]) }, 200, cors);
+    }
+    if (m && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      return await addBranchAdmin(request, sql, m[1], cors);
+    }
+
+    m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admins\/([^/]+)\/remove$/);
+    if (m && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      if (!isUuid(m[1]) || !isUuid(m[2])) return json({ error: 'not_found' }, 404, cors);
+      const removed = await repo.deactivateBranchAdmin(sql, m[1], m[2]);
+      if (!removed) return json({ error: 'not_found' }, 404, cors);
+      return json({ removed }, 200, cors);
+    }
+
     m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admin\/disable$/);
     if (m && request.method === 'POST') {
       if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
@@ -381,12 +403,20 @@ async function campaignPlaces(sql, user, campaignId, today, cors) {
 
 async function placesList(sql, user, url, today, cors) {
   const campaignId = url.searchParams.get('campaign_id') || '';
-  return await campaignPlaces(sql, user, campaignId, today, cors);
+  if (campaignId) return await campaignPlaces(sql, user, campaignId, today, cors);
+  // من غير حملة: الخادم بيشوف أماكنه السنوية، والأمين بيشوف كل أماكن الفرع
+  const scope = branchScope(user);
+  const places =
+    user.role === 'servant'
+      ? await repo.listPlacesForServant(sql, null, user.id)
+      : await repo.listPlacesForAdmin(sql, null, scope);
+  return json({ campaign: null, places }, 200, cors);
 }
 
 async function placeDetail(sql, user, placeId, url, today, cors) {
-  const campaignId = url.searchParams.get('campaign_id') || '';
-  if (!isUuid(placeId) || !isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+  const rawCampaign = url.searchParams.get('campaign_id') || '';
+  const campaignId = isUuid(rawCampaign) ? rawCampaign : null;
+  if (!isUuid(placeId)) return json({ error: 'not_found' }, 404, cors);
 
   const scope = branchScope(user);
   let row;
@@ -399,14 +429,16 @@ async function placeDetail(sql, user, placeId, url, today, cors) {
   if (!row) return json({ error: 'not_found' }, 404, cors);
 
   const people = await repo.listPeople(sql, placeId);
-  const visit = row.assignment_id ? await repo.lastVisit(sql, row.assignment_id) : null;
+  const visit = await repo.lastVisit(sql, placeId, campaignId);
 
   return json(
     {
-      campaign: campaignView(
-        { id: row.campaign_id, name: row.campaign_name, status: row.campaign_status, ends_on: row.campaign_ends_on },
-        today,
-      ),
+      campaign: row.campaign_id
+        ? campaignView(
+            { id: row.campaign_id, name: row.campaign_name, status: row.campaign_status, ends_on: row.campaign_ends_on },
+            today,
+          )
+        : null,
       place: {
         id: row.id,
         address: row.address,
@@ -416,7 +448,7 @@ async function placeDetail(sql, user, placeId, url, today, cors) {
         lon: row.lon,
         accuracy_m: row.accuracy_m,
         notes: row.notes,
-        assignment_id: row.assignment_id ?? null,
+        assigned: true,
         servant_name: row.servant_name ?? null,
         companions: row.companions ?? null,
       },
@@ -431,11 +463,11 @@ async function placeDetail(sql, user, placeId, url, today, cors) {
 async function setLocation(request, sql, user, placeId, cors) {
   if (!RECORD_ROLES.has(user.role)) return json({ error: 'forbidden' }, 403, cors);
   const body = await readJson(request);
-  const campaignId = body.campaign_id;
+  const campaignId = isUuid(body.campaign_id) ? body.campaign_id : null;
   const lat = Number(body.lat);
   const lon = Number(body.lon);
   const accuracy = body.accuracy_m == null ? null : Number(body.accuracy_m);
-  if (!isUuid(placeId) || !isUuid(campaignId)) return json({ error: 'not_found' }, 404, cors);
+  if (!isUuid(placeId)) return json({ error: 'not_found' }, 404, cors);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) return json({ error: 'bad_location' }, 400, cors);
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) return json({ error: 'bad_location' }, 400, cors);
 
@@ -470,14 +502,13 @@ async function recordVisit(request, sql, user, today, cors) {
       ? await repo.placeForServant(sql, campaignId, placeId, user.id)
       : await repo.placeForAdmin(sql, campaignId, placeId, scope);
   if (!row) return json({ error: 'not_found' }, 404, cors);
-  if (!row.assignment_id) return json({ error: 'not_assigned' }, 400, cors);
   if (row.campaign_status !== 'open') return json({ error: 'campaign_closed' }, 409, cors);
   const endsOn = dateOnly(row.campaign_ends_on);
   if (endsOn && endsOn < today) return json({ error: 'campaign_ended', ends_on: endsOn }, 409, cors);
 
-  const servantId = user.role === 'servant' ? user.id : row.servant_id;
+  const servantId = user.role === 'servant' ? user.id : (row.servant_id ?? user.id);
   const visit = await repo.insertVisit(sql, {
-    assignmentId: row.assignment_id,
+    assignmentId: row.assignment_id ?? null,
     campaignId,
     placeId,
     servantId,
@@ -529,27 +560,64 @@ async function extendCampaign(request, sql, user, campaignId, today, cors) {
 
 async function assignPlace(request, sql, user, cors) {
   const body = await readJson(request);
-  const campaignId = body.campaign_id;
   const placeId = body.place_id;
   const servantId = body.servant_id;
-  // is_primary = false يعني خادم تاني معاه على نفس المكان
-  const isPrimary = body.is_primary !== false;
-  if (!isUuid(campaignId) || !isUuid(placeId) || !isUuid(servantId)) {
-    return json({ error: 'bad_request' }, 400, cors);
+  if (!isUuid(placeId) || !isUuid(servantId)) return json({ error: 'bad_request' }, 400, cors);
+
+  const scope = branchScope(user);
+  // الإسناد سنوي: المكان لخادم أو أكتر، ومش مربوط بحملة
+  if (body.assign === false) {
+    const removed = await repo.unassignPlaceServant(sql, { placeId, servantId, branchId: scope });
+    if (!removed) return json({ error: 'not_found' }, 404, cors);
+    return json({ removed: { place_id: placeId, servant_id: servantId } }, 200, cors);
   }
-  const assignment = await repo.upsertAssignment(sql, {
-    campaignId,
+
+  const assignment = await repo.assignPlaceServant(sql, {
     placeId,
     servantId,
-    assignedBy: user.id,
-    branchId: branchScope(user),
-    isPrimary,
+    branchId: scope,
+    isPrimary: body.is_primary === true,
   });
   if (!assignment) return json({ error: 'not_allowed' }, 400, cors);
   return json({ assignment }, 201, cors);
 }
 
 // ================= إدارة الفروع والخدام (المالك وأمين الفرع) =================
+
+// بيضيف مسؤول للفرع من غير ما يلمس المسؤولين التانيين
+async function addBranchAdmin(request, sql, branchId, cors) {
+  if (!isUuid(branchId)) return json({ error: 'not_found' }, 404, cors);
+  const branch = await repo.getBranch(sql, branchId);
+  if (!branch) return json({ error: 'not_found' }, 404, cors);
+
+  const body = await readJson(request);
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+  const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
+  if (!name || !username) return json({ error: 'missing_name' }, 400, cors);
+  if (await repo.usernameTaken(sql, username)) return json({ error: 'username_taken' }, 409, cors);
+
+  const password = typeof body.password === 'string' && body.password.length >= 8 ? body.password : tempPassword();
+  const salt = randomSalt();
+  const hash = await hashPassword(password, salt, DEFAULT_ITERATIONS);
+
+  const admin = await repo.insertServant(sql, {
+    branchId,
+    name,
+    role: 'branch_admin',
+    username,
+    passwordHash: hash,
+    salt,
+    iterations: DEFAULT_ITERATIONS,
+    phone: typeof body.phone === 'string' ? body.phone.trim() : null,
+    mustChange: true,
+  });
+  if (!admin) return json({ error: 'server_error' }, 500, cors);
+  return json(
+    { admin: { id: admin.id, name: admin.name, username: admin.username }, temp_password: password },
+    201,
+    cors,
+  );
+}
 
 async function setBranchAdmin(request, sql, user, branchId, cors) {
   if (!isUuid(branchId)) return json({ error: 'not_found' }, 404, cors);
@@ -686,6 +754,32 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     return json({ place }, 201, cors);
   }
 
+  m = path.match(/^\/api\/admin\/places\/([^/]+)\/servants\/([^/]+)\/remove$/);
+  if (m && request.method === 'POST') {
+    if (!isUuid(m[1]) || !isUuid(m[2])) return json({ error: 'not_found' }, 404, cors);
+    const branch = await repo.placeBranch(sql, m[1]);
+    if (!branch || (scope && branch !== scope)) return json({ error: 'not_found' }, 404, cors);
+    const removed = await repo.unassignPlaceServant(sql, { placeId: m[1], servantId: m[2], branchId: scope });
+    if (!removed) return json({ error: 'not_found' }, 404, cors);
+    return json({ removed: { place_id: m[1], servant_id: m[2] } }, 200, cors);
+  }
+
+  m = path.match(/^\/api\/admin\/places\/([^/]+)\/servants$/);
+  if (m && request.method === 'POST') {
+    if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
+    const branch = await repo.placeBranch(sql, m[1]);
+    if (!branch || (scope && branch !== scope)) return json({ error: 'not_found' }, 404, cors);
+    const body = await readJson(request);
+    if (!isUuid(body.servant_id)) return json({ error: 'bad_request' }, 400, cors);
+    const assignment = await repo.assignPlaceServant(sql, {
+      placeId: m[1],
+      servantId: body.servant_id,
+      branchId: scope,
+    });
+    if (!assignment) return json({ error: 'not_allowed' }, 400, cors);
+    return json({ assignment }, 201, cors);
+  }
+
   m = path.match(/^\/api\/admin\/places\/([^/]+)\/people$/);
   if (m && request.method === 'POST') {
     if (!isUuid(m[1])) return json({ error: 'not_found' }, 404, cors);
@@ -719,6 +813,20 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     return json({ visits }, 200, cors);
   }
 
+  if (path === '/api/admin/attendance/days' && request.method === 'GET') {
+    const branchId = targetBranch(user, url, null) ?? scope;
+    return json({ days: await repo.listAttendanceDays(sql, branchId) }, 200, cors);
+  }
+
+  if (path === '/api/admin/attendance/days' && request.method === 'POST') {
+    const body = await readJson(request);
+    const day = body.day || todayInCairo(new Date());
+    const branchId = targetBranch(user, url, body) ?? scope;
+    if (!DATE_RE.test(String(day)) || !branchId) return json({ error: 'bad_dates' }, 400, cors);
+    const created = await repo.ensureAttendanceDay(sql, { branchId, day, createdBy: user.id });
+    return json({ day, created: Boolean(created) }, 201, cors);
+  }
+
   if (path === '/api/admin/attendance' && request.method === 'GET') {
     const branchId = targetBranch(user, url, null) ?? scope;
     const day = url.searchParams.get('day') || todayInCairo(new Date());
@@ -735,6 +843,10 @@ async function adminRoutes(request, sql, user, url, path, cors) {
     if (!['present', 'absent', 'excused'].includes(status)) return json({ error: 'bad_status' }, 400, cors);
     const target = await repo.servantBranch(sql, servantId);
     if (!target || (scope && target.branch_id !== scope)) return json({ error: 'not_found' }, 404, cors);
+    const branchForDay = scope ?? (await repo.servantBranch(sql, servantId))?.branch_id ?? null;
+    if (branchForDay) {
+      await repo.ensureAttendanceDay(sql, { branchId: branchForDay, day, createdBy: user.id });
+    }
     const row = await repo.upsertAttendance(sql, {
       servantId,
       day,

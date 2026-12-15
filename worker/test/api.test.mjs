@@ -222,7 +222,8 @@ test('٥. الأمين يشوف كل حاجة، يفتح حملة، ويسند',
   const peterHome = await api.call('/api/home', { token: peter.token });
   assert.equal(peterHome.body.campaigns.length, 2);
   const exam = peterHome.body.campaigns.find((c) => c.id === newId);
-  assert.equal(exam.places_total, 1);
+  // الإسناد بقى سنوي: بيتر بقى مسؤول عن ٤ أماكن (٣ + الشقة اللي اتسندت له)
+  assert.equal(exam.places_total, 4);
 
   // الخادم مايقدرش يفتح حملة ولا يسند
   const forbidden = await api.call('/api/campaigns', {
@@ -440,16 +441,20 @@ test('١٠. خادم تاني مع الأساسي على نفس المكان', a
     body: { campaign_id: CAMPAIGN, place_id: PLACE(1), client_id: 'shared-1', present_person_ids: [] },
   });
   assert.equal(visit.status, 200);
+  const peterAfter = await call('/api/home', { token: peter.token });
+  assert.equal(peterAfter.body.campaigns[0].places_done, 1, 'زيارة بيتر بتتحسب على بيتر');
   const minaAfter = await call('/api/home', { token: mina.token });
-  assert.equal(minaAfter.body.campaigns[0].places_done, 1, 'المكان المشترك بيتحسب مرة واحدة');
+  assert.equal(minaAfter.body.campaigns[0].places_done, 0, 'مينا لسه ما زارهاش بنفسه');
+  const adminAfter = await call('/api/home', { token: admin.token });
+  assert.equal(adminAfter.body.campaigns[0].places_done, 1, 'الحملة بتعدّ المكان مرة واحدة');
 
-  // مينفعش تضيف تالت خادم على نفس المكان
+  // المكان ممكن يكون عليه أكتر من خادم — من غير حد أقصى
   const third = await call('/api/assignments', {
     method: 'POST',
     token: admin.token,
-    body: { campaign_id: CAMPAIGN, place_id: PLACE(1), servant_id: MINA, is_primary: false },
+    body: { place_id: PLACE(1), servant_id: PETER, is_primary: true },
   });
-  assert.equal(third.status, 400, 'المكان ليه خادمين بالكتير');
+  assert.equal(third.status, 201, 'الإسناد السنوي بيقبل أكتر من خادم على المكان');
 });
 
 
@@ -616,4 +621,105 @@ test('١٢. الأمين: أماكن ونفر وحضور وسجل زيارات،
 
 test.after(async () => {
   await db.close();
+});
+
+test('١٣. المالك: أكتر من مسؤول للفرع، والشيل من غير ما يتأثر الفرع', async () => {
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+
+  const branch = await call('/api/owner/branches', {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'فرع مار مرقس', responsible_name: 'أ. فادي', phone: '01000000001' },
+  });
+  assert.equal(branch.status, 201);
+  const branchId = branch.body.branch.id;
+
+  const first = await call(`/api/owner/branches/${branchId}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أمين أول', username: 'admin1' },
+  });
+  assert.equal(first.status, 201);
+  assert.ok(first.body.temp_password, 'كلمة السر المؤقتة بترجع مرة واحدة');
+
+  const second = await call(`/api/owner/branches/${branchId}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أمين تاني', username: 'admin2' },
+  });
+  assert.equal(second.status, 201);
+
+  const list = await call(`/api/owner/branches/${branchId}/admins`, { token: owner.token });
+  assert.equal(list.body.admins.length, 2, 'الفرع ليه مسؤولين');
+
+  // الأمين الأول بيعمل مكان على الفرع
+  const admin1 = await call('/api/login', {
+    method: 'POST',
+    body: { username: 'admin1', password: first.body.temp_password },
+  });
+  assert.equal(admin1.status, 200);
+  await call('/api/password', {
+    method: 'POST',
+    token: admin1.body.token,
+    body: { current_password: first.body.temp_password, new_password: 'Admin1@2026' },
+  });
+  const admin1Login = await login('admin1', 'Admin1@2026');
+  const place = await call('/api/admin/places', {
+    method: 'POST',
+    token: admin1Login.token,
+    body: { address: 'شارع الكنيسة ٥' },
+  });
+  assert.equal(place.status, 201);
+
+  // نشيل الأمين الأول — المكان بيفضل على الفرع
+  const removed = await call(`/api/owner/branches/${branchId}/admins/${first.body.admin.id}/remove`, {
+    method: 'POST',
+    token: owner.token,
+  });
+  assert.equal(removed.status, 200);
+  const after = await call(`/api/owner/branches/${branchId}/admins`, { token: owner.token });
+  assert.equal(after.body.admins.length, 1, 'فضل مسؤول واحد');
+
+  const branches = await call('/api/owner/overview', { token: owner.token });
+  const row = branches.body.branches.find((b) => b.id === branchId);
+  assert.equal(row.places, 1, 'المكان فضل على الفرع بعد شيل المسؤول');
+  assert.equal(row.admins_count, 1);
+
+  // الأمين اللي اتشال مايقدرش يدخل تاني
+  const blocked = await call('/api/login', {
+    method: 'POST',
+    body: { username: 'admin1', password: 'Admin1@2026' },
+  });
+  assert.equal(blocked.status, 401);
+});
+
+test('١٤. أيام الحضور: يوم جديد وإحصائياته', async () => {
+  const admin = await login('admin', 'Admin@2026');
+
+  const created = await call('/api/admin/attendance/days', {
+    method: 'POST',
+    token: admin.token,
+    body: { day: '2026-12-14', branch_id: BRANCH },
+  });
+  assert.equal(created.status, 201);
+
+  const marked = await call('/api/admin/attendance', {
+    method: 'POST',
+    token: admin.token,
+    body: { servant_id: MINA, day: '2026-12-14', status: 'present' },
+  });
+  assert.equal(marked.status, 200);
+
+  const days = await call('/api/admin/attendance/days', { token: admin.token });
+  assert.equal(days.status, 200);
+  const day = days.body.days.find((d) => String(d.day).startsWith('2026-12-14'));
+  assert.ok(day, 'اليوم ظاهر في القايمة');
+  assert.equal(day.present, 1);
+  assert.equal(day.total, 2, 'مينا وبيتر');
+
+  // الخادم مايشوفش أيام الحضور
+  const mina = await login('mina', 'Mina@2026');
+  const forbidden = await call('/api/admin/attendance/days', { token: mina.token });
+  assert.equal(forbidden.status, 403);
 });

@@ -111,6 +111,27 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: const TextStyle(color: Colors.black54, fontSize: 13),
                       ),
                       const SizedBox(height: 16),
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: ListTile(
+                          leading: const Icon(Icons.home_work_outlined, color: kBrand),
+                          title: Text(
+                            user.isAdmin ? 'كل أماكن الفرع' : 'أماكني',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: const Text(
+                            'الأماكن المسندة ليك طول السنة، وتقدر تسجّل زيارتك منها',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          trailing: const Icon(Icons.chevron_left),
+                          onTap: () async {
+                            await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => PlacesScreen(session: widget.session, isAdmin: user.isAdmin),
+                            ));
+                            _load();
+                          },
+                        ),
+                      ),
                       if (_campaigns.isEmpty)
                         Card(
                           child: Padding(
