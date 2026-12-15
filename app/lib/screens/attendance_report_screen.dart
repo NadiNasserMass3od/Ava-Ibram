@@ -20,6 +20,7 @@ class AttendanceReportScreen extends StatefulWidget {
 
 class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   List<Map<String, dynamic>> _rows = const [];
+  String _section = 'boys';
   bool _loading = true;
   Object? _error;
 
@@ -40,6 +41,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       if (!mounted) return;
       setState(() {
         _rows = list;
+        // لو مفيش أولاد مسجلين، افتح على البنات
+        _section = list.any((r) => '${r['section'] ?? 'boys'}' == 'boys') ? 'boys' : 'girls';
         _loading = false;
       });
     } catch (e) {
@@ -51,8 +54,18 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     }
   }
 
-  List<String> _names(String status) => [
+  String get _sectionLabel => _section == 'girls' ? 'بنات' : 'أولاد';
+
+  int _countOf(String sec) => _rows.where((r) => '${r['section'] ?? 'boys'}' == sec).length;
+
+  /// صفوف القسم المختار بس — كل قسم ليه رسالته لوحده
+  List<Map<String, dynamic>> get _sectionRows => [
         for (final r in _rows)
+          if ('${r['section'] ?? 'boys'}' == _section) r,
+      ];
+
+  List<String> _names(String status) => [
+        for (final r in _sectionRows)
           if ('${r['status'] ?? 'not_set'}' == status) '${r['name'] ?? ''}'.trim(),
       ].where((n) => n.isNotEmpty).toList();
 
@@ -63,7 +76,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     final present = _names('present');
     final buffer = StringBuffer()
       ..writeln('ياريت نفتقد أخواتنا اللي غابوا أو اعتذروا عن الحضور النهاردة')
-      ..writeln('يوم ${formatDate(widget.day)}');
+      ..writeln('يوم ${formatDate(widget.day)} — قسم $_sectionLabel');
     if (absent.isEmpty && excused.isEmpty) {
       buffer.write('\nكلنا حاضرين النهاردة 🤍 (${present.length})');
       return buffer.toString().trim();
@@ -123,6 +136,22 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               : ListView(
                   padding: const EdgeInsets.all(AppSpace.m),
                   children: [
+                    if (_countOf('boys') > 0 && _countOf('girls') > 0) ...[
+                      Row(
+                        children: [
+                          for (final opt in const [['boys', 'أولاد'], ['girls', 'بنات']])
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+                              child: ChoiceChip(
+                                label: Text(opt[1]),
+                                selected: _section == opt[0],
+                                onSelected: (_) => setState(() => _section = opt[0]),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.m),
+                    ],
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpace.m),
@@ -151,8 +180,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
-                              'رسالة الجروب',
+                            Text(
+                              'رسالة جروب $_sectionLabel',
                               style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.body),
                             ),
                             const SizedBox(height: AppSpace.xs),

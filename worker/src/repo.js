@@ -542,6 +542,7 @@ export async function visitLog(sql, { branchId, campaignId, limit = 200 }) {
 export async function attendanceForDay(sql, { branchId, day }) {
   return await sql`
     select s.id as servant_id, s.name, s.role,
+           coalesce(s.section, 'boys') as section,
            coalesce(a.status, 'not_set') as status, a.note
     from servants s
     left join attendance a on a.servant_id = s.id and a.day = ${day}::date

@@ -59,9 +59,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       case 6:
         return ReportScreen(session: widget.session, embedded: true);
       case 7:
-        return FeastsScreen(session: widget.session);
+        return FeastsScreen(session: widget.session, embedded: true);
       default:
-        return FeastsScreen(session: widget.session);
+        return FeastsScreen(session: widget.session, embedded: true);
     }
   }
 

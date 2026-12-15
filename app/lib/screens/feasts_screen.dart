@@ -8,8 +8,11 @@ import '../ui.dart';
 /// الأعياد: أعياد ميلاد الخدام والأمناء، اللي عيده النهاردة فوق،
 /// وتذكير يومي للأمين بتشغيل/إيقاف ووقت.
 class FeastsScreen extends StatefulWidget {
-  const FeastsScreen({super.key, required this.session});
+  const FeastsScreen({super.key, required this.session, this.embedded = false});
   final Session session;
+
+  /// جوه تبويب في إدارة الفرع: من غير هيدر تاني، شريط التطبيق فوق كفاية
+  final bool embedded;
 
   @override
   State<FeastsScreen> createState() => _FeastsScreenState();
@@ -162,7 +165,7 @@ class _FeastsScreenState extends State<FeastsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الأعياد')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('الأعياد')),
       body: _body(context),
     );
   }
