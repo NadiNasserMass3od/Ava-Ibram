@@ -276,9 +276,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
     final collegeCtrl = TextEditingController();
     final yearCtrl = TextEditingController();
     final townCtrl = TextEditingController();
-    final countryCtrl = TextEditingController();
-    final confessionCtrl = TextEditingController();
-    final birthCtrl = TextEditingController();
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -292,15 +289,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
               _gapField(collegeCtrl, 'الكلية (اختياري)'),
               _gapField(yearCtrl, 'السنة الدراسية (اختياري)'),
               _gapField(townCtrl, 'البلد (اختياري)'),
-              _gapField(countryCtrl, 'الدولة (اختياري)'),
-              _gapField(confessionCtrl, 'أب الاعتراف (اختياري)'),
-              StatefulBuilder(
-                builder: (ctx2, setLocal) => BirthDateField(
-                  value: birthCtrl.text,
-                  gap: AppSpace.s,
-                  onChanged: (iso) => setLocal(() => birthCtrl.text = iso),
-                ),
-              ),
             ],
           ),
         ),
@@ -316,9 +304,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
       collegeCtrl.dispose();
       yearCtrl.dispose();
       townCtrl.dispose();
-      countryCtrl.dispose();
-      confessionCtrl.dispose();
-      birthCtrl.dispose();
     }
 
     if (saved != true || !mounted) {
@@ -333,11 +318,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
         'study_year': yearCtrl.text.trim(),
       };
       if (townCtrl.text.trim().isNotEmpty) body['town'] = townCtrl.text.trim();
-      if (countryCtrl.text.trim().isNotEmpty) body['country'] = countryCtrl.text.trim();
-      if (confessionCtrl.text.trim().isNotEmpty) {
-        body['father_of_confession'] = confessionCtrl.text.trim();
-      }
-      if (birthCtrl.text.trim().isNotEmpty) body['birth_date'] = birthCtrl.text.trim();
       await widget.session.api.post('/api/places/${widget.placeId}/people', body);
       if (!mounted) return;
       showInfo(context, 'اتضاف المخدوم');

@@ -70,16 +70,19 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
         appBar: AppBar(
           title: const Text('تفاصيل المخدوم'),
           actions: [
-            IconButton(
-              tooltip: 'تعديل',
-              onPressed: _busy || _person == null ? null : _edit,
-              icon: const Icon(Icons.edit_outlined),
-            ),
-            IconButton(
-              tooltip: 'حذف',
-              onPressed: _busy || _person == null ? null : _delete,
-              icon: const Icon(Icons.delete_outline),
-            ),
+            // التعديل والحذف للخادم المسؤول عن المكان بس — الأمين بيشوف بس
+            if (_person?['can_edit'] == true) ...[
+              IconButton(
+                tooltip: 'تعديل',
+                onPressed: _busy || _person == null ? null : _edit,
+                icon: const Icon(Icons.edit_outlined),
+              ),
+              IconButton(
+                tooltip: 'حذف',
+                onPressed: _busy || _person == null ? null : _delete,
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
           ],
         ),
         body: _loading
@@ -104,10 +107,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                               _row('الكلية', _text('college')),
                               _row('السنة الدراسية', _text('study_year')),
                               _row('البلد', _text('town')),
-                              _row('الدولة', _text('country')),
-                              _row('أب الاعتراف', _text('father_of_confession')),
-                              _row('تاريخ الميلاد', _text('birth_date').split('T').first == '—' ? '—' : formatDate(_text('birth_date').split('T').first)),
-                              _row('القرابة', _text('relation')),
                             ],
                           ),
                         ),
@@ -197,10 +196,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     final college = TextEditingController(text: '${p['college'] ?? ''}');
     final year = TextEditingController(text: '${p['study_year'] ?? ''}');
     final town = TextEditingController(text: '${p['town'] ?? ''}');
-    final relation = TextEditingController(text: '${p['relation'] ?? ''}');
-    final country = TextEditingController(text: '${p['country'] ?? ''}');
-    final confession = TextEditingController(text: '${p['father_of_confession'] ?? ''}');
-    final birth = TextEditingController(text: '${p['birth_date'] ?? ''}'.split('T').first);
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -214,16 +209,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               _field(college, 'الكلية'),
               _field(year, 'السنة الدراسية'),
               _field(town, 'البلد'),
-              _field(country, 'الدولة'),
-              _field(confession, 'أب الاعتراف'),
-              _field(relation, 'القرابة'),
-              StatefulBuilder(
-                builder: (ctx2, setLocal) => BirthDateField(
-                  value: birth.text,
-                  gap: AppSpace.s,
-                  onChanged: (iso) => setLocal(() => birth.text = iso),
-                ),
-              ),
             ],
           ),
         ),
@@ -245,10 +230,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       'college': '${p['college'] ?? ''}',
       'study_year': '${p['study_year'] ?? ''}',
       'town': '${p['town'] ?? ''}',
-      'relation': '${p['relation'] ?? ''}',
-      'country': '${p['country'] ?? ''}',
-      'father_of_confession': '${p['father_of_confession'] ?? ''}',
-      'birth_date': '${p['birth_date'] ?? ''}'.split('T').first,
     };
     final after = <String, String>{
       'name': name.text.trim(),
@@ -256,10 +237,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       'college': college.text.trim(),
       'study_year': year.text.trim(),
       'town': town.text.trim(),
-      'relation': relation.text.trim(),
-      'country': country.text.trim(),
-      'father_of_confession': confession.text.trim(),
-      'birth_date': birth.text.trim(),
     };
     final body = <String, dynamic>{};
     after.forEach((key, value) {

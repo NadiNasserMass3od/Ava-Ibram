@@ -21,6 +21,7 @@ export async function getServant(sql, id) {
   const rows = await sql`
     select s.id, s.name, s.username, s.role, s.branch_id, s.is_active, s.token_version,
            s.must_change_password, s.phone, s.birth_date, s.country, s.father_of_confession,
+           s.college, s.study_year,
            b.name as branch_name
     from servants s
     left join branches b on b.id = s.branch_id
@@ -42,6 +43,8 @@ export async function updateSelf(sql, id, fields) {
   const hasBirth = has('birth_date');
   const hasCountry = has('country');
   const hasConfession = has('father_of_confession');
+  const hasCollege = has('college');
+  const hasStudyYear = has('study_year');
   const rows = await sql`
     update servants
        set name = coalesce(${fields.name ?? null}, name),
@@ -49,9 +52,11 @@ export async function updateSelf(sql, id, fields) {
            phone = case when ${hasPhone} then ${fields.phone ?? null} else phone end,
            birth_date = case when ${hasBirth} then ${fields.birth_date ?? null}::date else birth_date end,
            country = case when ${hasCountry} then ${fields.country ?? null} else country end,
-           father_of_confession = case when ${hasConfession} then ${fields.father_of_confession ?? null} else father_of_confession end
+           father_of_confession = case when ${hasConfession} then ${fields.father_of_confession ?? null} else father_of_confession end,
+           college = case when ${hasCollege} then ${fields.college ?? null} else college end,
+           study_year = case when ${hasStudyYear} then ${fields.study_year ?? null} else study_year end
      where id = ${id}::uuid
-    returning name, username, phone, birth_date, country, father_of_confession
+    returning name, username, phone, birth_date, country, father_of_confession, college, study_year
   `;
   return rows[0] ?? null;
 }
@@ -465,13 +470,12 @@ export async function createPlace(sql, { branchId, address, floor, apartmentNo, 
   return rows[0] ?? null;
 }
 
-export async function addPerson(sql, { placeId, name, phone, college, studyYear, town, relation, country, fatherOfConfession, birthDate }) {
+export async function addPerson(sql, { placeId, name, phone, college, studyYear, town }) {
   const rows = await sql`
-    insert into people (place_id, name, phone, college, study_year, town, relation, country, father_of_confession, birth_date)
-    select ${placeId}::uuid, ${name}, ${phone}, ${college}, ${studyYear}, ${town}, ${relation},
-           ${country ?? null}, ${fatherOfConfession ?? null}, ${birthDate ?? null}::date
+    insert into people (place_id, name, phone, college, study_year, town)
+    select ${placeId}::uuid, ${name}, ${phone}, ${college}, ${studyYear}, ${town}
     where exists (select 1 from places p where p.id = ${placeId}::uuid)
-    returning id, name, country, father_of_confession, birth_date
+    returning id, name, college, study_year, town
   `;
   return rows[0] ?? null;
 }
@@ -777,20 +781,16 @@ export async function personVisits(sql, personId) {
   `;
 }
 
-export async function updatePerson(sql, { id, name, phone, college, studyYear, town, relation, country, fatherOfConfession, birthDate }) {
+export async function updatePerson(sql, { id, name, phone, college, studyYear, town }) {
   const rows = await sql`
     update people set
       name = coalesce(${name}, name),
       phone = coalesce(${phone}, phone),
       college = coalesce(${college}, college),
       study_year = coalesce(${studyYear}, study_year),
-      town = coalesce(${town}, town),
-      relation = coalesce(${relation}, relation),
-      country = coalesce(${country}, country),
-      father_of_confession = coalesce(${fatherOfConfession}, father_of_confession),
-      birth_date = coalesce(${birthDate}::date, birth_date)
+      town = coalesce(${town}, town)
     where id = ${id}::uuid and is_active
-    returning id, name, phone, college, study_year, town, relation, country, father_of_confession, birth_date
+    returning id, name, phone, college, study_year, town
   `;
   return rows[0] ?? null;
 }

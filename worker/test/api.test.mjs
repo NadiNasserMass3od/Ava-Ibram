@@ -874,7 +874,7 @@ test('بياناتي: تاريخ الميلاد وأب الاعتراف والب
   assert.equal(bad.status, 400);
 });
 
-test('إضافة مخدوم: البلد وأب الاعتراف وتاريخ الميلاد بيتحفظوا وبيرجعوا في التفاصيل', async () => {
+test('إضافة مخدوم: البلد والكلية والسنة بيتحفظوا، وأب الاعتراف وتاريخ الميلاد والدولة والقرابة مش موجودين', async () => {
   const mina = await login('mina', 'Mina@2026');
   const added = await call(`/api/places/${PLACE(1)}/people`, {
     method: 'POST',
@@ -882,31 +882,90 @@ test('إضافة مخدوم: البلد وأب الاعتراف وتاريخ ا�
     body: {
       name: 'مخدوم بالبيانات',
       phone: '01000000123',
+      town: 'أسيوط',
+      birth_date: '2001-11-10',
       country: 'مصر',
       father_of_confession: 'أبونا أنطونيوس',
-      birth_date: '2001-11-10',
+      relation: 'ابن',
     },
   });
   assert.equal(added.status, 201);
   const detail = await call(`/api/people/${added.body.person.id}`, { token: mina.token });
   assert.equal(detail.status, 200);
-  assert.equal(detail.body.person.country, 'مصر');
-  assert.equal(detail.body.person.father_of_confession, 'أبونا أنطونيوس');
-  assert.ok(String(detail.body.person.birth_date).startsWith('2001-11-10'));
-
-  // تاريخ بصيغة غلط بيترفض
-  const bad = await call(`/api/places/${PLACE(1)}/people`, {
-    method: 'POST',
-    token: mina.token,
-    body: { name: 'تاريخ غلط', birth_date: '10/11/2001' },
-  });
-  assert.equal(bad.status, 400);
+  assert.equal(detail.body.person.town, 'أسيوط');
+  assert.equal(detail.body.person.can_edit, true);
+  assert.equal(detail.body.person.father_of_confession, undefined);
+  // البيانات اللي اتشالت مش بترجع خالص
+  assert.equal(detail.body.person.birth_date, undefined);
+  assert.equal(detail.body.person.country, undefined);
+  assert.equal(detail.body.person.relation, undefined);
 
   // تعديل بنفس القيم مش بيرجع خطأ
   const same = await call(`/api/people/${added.body.person.id}`, {
     method: 'PATCH',
     token: mina.token,
-    body: { name: 'مخدوم بالبيانات', country: 'مصر' },
+    body: { name: 'مخدوم بالبيانات', town: 'أسيوط' },
   });
   assert.equal(same.status, 200);
+  assert.equal(same.body.person.father_of_confession, undefined);
+  assert.equal(same.body.person.birth_date, undefined);
+  assert.equal(same.body.person.country, undefined);
+  assert.equal(same.body.person.relation, undefined);
+});
+
+test('أمين الفرع: بيشوف تفاصيل المخدوم بس ما بيعدّلش وما بيحذفش (403)', async () => {
+  const admin = await login('admin', 'Admin@2026');
+  const mina = await login('mina', 'Mina@2026');
+  const added = await call(`/api/places/${PLACE(1)}/people`, {
+    method: 'POST',
+    token: mina.token,
+    body: { name: 'مخدوم للأمين', phone: '01000000777' },
+  });
+  assert.equal(added.status, 201);
+  const id = added.body.person.id;
+
+  // العرض شغال، بس من غير صلاحية تعديل
+  const detail = await call(`/api/people/${id}`, { token: admin.token });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.person.can_edit, false);
+
+  const patch = await call(`/api/people/${id}`, {
+    method: 'PATCH',
+    token: admin.token,
+    body: { name: 'الأمين بيحاول' },
+  });
+  assert.equal(patch.status, 403);
+
+  const del = await call(`/api/people/${id}`, { method: 'DELETE', token: admin.token });
+  assert.equal(del.status, 403);
+
+  // الخادم المسؤول بيكمّل عادي
+  const ok = await call(`/api/people/${id}`, { method: 'PATCH', token: mina.token, body: { name: 'الخادم عدّل' } });
+  assert.equal(ok.status, 200);
+  const removed = await call(`/api/people/${id}`, { method: 'DELETE', token: mina.token });
+  assert.equal(removed.status, 200);
+});
+
+test('بياناتي: الكلية والسنة الدراسية للخادم — وبيترجعوا مع بيانات المستخدم', async () => {
+  const mina = await login('mina', 'Mina@2026');
+  const set = await call('/api/me', {
+    method: 'POST',
+    token: mina.token,
+    body: { college: 'حاسبات ومعلومات', study_year: 'السنة الثالثة' },
+  });
+  assert.equal(set.status, 200);
+  assert.equal(set.body.user.college, 'حاسبات ومعلومات');
+  assert.equal(set.body.user.study_year, 'السنة الثالثة');
+
+  const again = await call('/api/me', {
+    method: 'POST',
+    token: mina.token,
+    body: { college: 'حاسبات ومعلومات', study_year: 'السنة الثالثة' },
+  });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.unchanged, true);
+
+  const me = await call('/api/me', { token: mina.token });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.user.college, 'حاسبات ومعلومات');
 });

@@ -292,6 +292,8 @@ function publicUser(user) {
     birth_date: user.birth_date ?? null,
     country: user.country ?? null,
     father_of_confession: user.father_of_confession ?? null,
+    college: user.college ?? null,
+    study_year: user.study_year ?? null,
     must_change_password: !!user.must_change_password,
   };
 }
@@ -496,10 +498,8 @@ async function personDetail(sql, user, personId, cors) {
         college: person.college,
         study_year: person.study_year,
         town: person.town,
-        relation: person.relation,
-        country: person.country,
-        father_of_confession: person.father_of_confession,
-        birth_date: person.birth_date,
+        // التعديل والحذف من حق الخادم المسؤول عن المكان بس — الأمين بيشوف بس
+        can_edit: user.role === 'servant',
         place_id: person.place_id,
         place_address: person.address,
         place_floor: person.floor,
@@ -522,17 +522,14 @@ function cleanText(value, max) {
 async function personUpdate(request, sql, user, personId, cors) {
   const person = await personAccess(sql, user, personId);
   if (!person) return json({ error: 'not_found' }, 404, cors);
+  // الخادم المسؤول عن المكان بس هو اللي بيعدّل — أمين الفرع عرض فقط
+  if (user.role !== 'servant') return json({ error: 'forbidden' }, 403, cors);
   const body = await readJson(request);
   const name = body.name === undefined ? null : cleanText(body.name, 120);
   if (body.name !== undefined && !name) return json({ error: 'missing_name' }, 400, cors);
   const phone = body.phone === undefined ? null : cleanText(body.phone, 30);
   const college = body.college === undefined ? null : cleanText(body.college, 120);
   const town = body.town === undefined ? null : cleanText(body.town, 120);
-  const relation = body.relation === undefined ? null : cleanText(body.relation, 60);
-  const country = body.country === undefined ? null : cleanText(body.country, 60);
-  const fatherOfConfession = body.father_of_confession === undefined ? null : cleanText(body.father_of_confession, 120);
-  const birthRaw = body.birth_date === undefined || body.birth_date === null || body.birth_date === '' ? null : String(body.birth_date).slice(0, 10);
-  if (birthRaw && !/^\d{4}-\d{2}-\d{2}$/.test(birthRaw)) return json({ error: 'bad_birth_date' }, 400, cors);
   const studyYear = body.study_year === undefined || body.study_year === null || body.study_year === ''
     ? null
     : String(body.study_year).trim().slice(0, 30) || null;
@@ -544,10 +541,6 @@ async function personUpdate(request, sql, user, personId, cors) {
     college,
     studyYear,
     town,
-    relation,
-    country,
-    fatherOfConfession,
-    birthDate: birthRaw,
   });
   if (!row) return json({ error: 'not_found' }, 404, cors);
   return json({ person: row }, 200, cors);
@@ -556,6 +549,8 @@ async function personUpdate(request, sql, user, personId, cors) {
 async function personDelete(sql, user, personId, cors) {
   const person = await personAccess(sql, user, personId);
   if (!person) return json({ error: 'not_found' }, 404, cors);
+  // الحذف من حق الخادم المسؤول عن المكان بس
+  if (user.role !== 'servant') return json({ error: 'forbidden' }, 403, cors);
   const row = await repo.deactivatePerson(sql, person.id);
   if (!row) return json({ error: 'not_found' }, 404, cors);
   return json({ deleted: { id: row.id } }, 200, cors);
@@ -692,6 +687,14 @@ async function updateMe(request, sql, user, cors) {
       : null;
     if ((current.father_of_confession ?? null) !== next) fields.father_of_confession = next;
   }
+  if (body.college !== undefined) {
+    const next = typeof body.college === 'string' && body.college.trim() ? body.college.trim().slice(0, 120) : null;
+    if ((current.college ?? null) !== next) fields.college = next;
+  }
+  if (body.study_year !== undefined) {
+    const next = typeof body.study_year === 'string' && body.study_year.trim() ? body.study_year.trim().slice(0, 30) : null;
+    if ((current.study_year ?? null) !== next) fields.study_year = next;
+  }
   if (body.username !== undefined) {
     const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
     if (!username) return json({ error: 'missing_username' }, 400, cors);
@@ -719,6 +722,8 @@ async function updateMe(request, sql, user, cors) {
         birth_date: updated.birth_date,
         country: updated.country,
         father_of_confession: updated.father_of_confession,
+        college: updated.college,
+        study_year: updated.study_year,
       }),
     },
     200,
@@ -796,10 +801,6 @@ async function addPersonToPlace(request, sql, user, placeId, cors) {
   const body = await readJson(request);
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
   if (!name) return json({ error: 'missing_name' }, 400, cors);
-  const birthRaw = body.birth_date === undefined || body.birth_date === null || body.birth_date === ''
-    ? null
-    : String(body.birth_date).slice(0, 10);
-  if (birthRaw && !/^\d{4}-\d{2}-\d{2}$/.test(birthRaw)) return json({ error: 'bad_birth_date' }, 400, cors);
   const person = await repo.addPerson(sql, {
     placeId,
     name,
@@ -807,10 +808,6 @@ async function addPersonToPlace(request, sql, user, placeId, cors) {
     college: typeof body.college === 'string' ? body.college.trim() : null,
     studyYear: typeof body.study_year === 'string' ? body.study_year.trim() : null,
     town: typeof body.town === 'string' ? body.town.trim() : null,
-    relation: typeof body.relation === 'string' ? body.relation.trim() : null,
-    country: cleanText(body.country, 60),
-    fatherOfConfession: cleanText(body.father_of_confession, 120),
-    birthDate: birthRaw,
   });
   if (!person) return json({ error: 'server_error' }, 500, cors);
   return json({ person }, 201, cors);

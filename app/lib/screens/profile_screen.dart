@@ -69,6 +69,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final birthCtrl = TextEditingController(text: user.birthDate ?? '');
     final confessionCtrl = TextEditingController(text: user.fatherOfConfession ?? '');
     final countryCtrl = TextEditingController(text: user.country ?? '');
+    final collegeCtrl = TextEditingController(text: user.college ?? '');
+    final yearCtrl = TextEditingController(text: user.studyYear ?? '');
     final formKey = GlobalKey<FormState>();
     const gap = SizedBox(height: 16);
 
@@ -127,8 +129,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 gap,
                 TextFormField(
                   controller: countryCtrl,
-                  textInputAction: TextInputAction.done,
+                  textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(labelText: 'البلد'),
+                ),
+                gap,
+                TextFormField(
+                  controller: collegeCtrl,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'الكلية'),
+                ),
+                gap,
+                TextFormField(
+                  controller: yearCtrl,
+                  textInputAction: TextInputAction.done,
+                  decoration: const InputDecoration(labelText: 'السنة الدراسية'),
                 ),
               ],
             ),
@@ -156,6 +170,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final newBirth = birthCtrl.text.trim();
     final newConfession = confessionCtrl.text.trim();
     final newCountry = countryCtrl.text.trim();
+    final newCollege = collegeCtrl.text.trim();
+    final newYear = yearCtrl.text.trim();
 
     if (newName != user.name) body['name'] = newName;
     if (newUsername != user.username.toLowerCase()) body['username'] = newUsername;
@@ -163,6 +179,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (newBirth != (user.birthDate ?? '')) body['birth_date'] = newBirth;
     if (newConfession != (user.fatherOfConfession ?? '')) body['father_of_confession'] = newConfession;
     if (newCountry != (user.country ?? '')) body['country'] = newCountry;
+    if (newCollege != (user.college ?? '')) body['college'] = newCollege;
+    if (newYear != (user.studyYear ?? '')) body['study_year'] = newYear;
 
     if (body.isEmpty) {
       showInfo(context, 'مفيش تعديلات');
@@ -268,6 +286,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: const Text('التليفون'),
                     subtitle: Text(ltr(user.phone!)),
                   ),
+                if (user.birthDate != null && user.birthDate!.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.cake_outlined),
+                    title: const Text('تاريخ الميلاد'),
+                    subtitle: Text(ltr(plainDate(user.birthDate!))),
+                  ),
+                if (user.country != null && user.country!.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.public),
+                    title: const Text('البلد'),
+                    subtitle: Text(user.country!),
+                  ),
+                if (user.fatherOfConfession != null && user.fatherOfConfession!.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.church_outlined),
+                    title: const Text('أب الاعتراف'),
+                    subtitle: Text(user.fatherOfConfession!),
+                  ),
+                if (user.college != null && user.college!.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.school_outlined),
+                    title: const Text('الكلية'),
+                    subtitle: Text(user.college!),
+                  ),
+                if (user.studyYear != null && user.studyYear!.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: const Text('السنة الدراسية'),
+                    subtitle: Text(user.studyYear!),
+                  ),
               ],
             ),
           ),
@@ -341,7 +389,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('تعديل بياناتي'),
-              subtitle: const Text('الاسم، اسم الدخول، التليفون، الميلاد، أب الاعتراف، البلد'),
+              subtitle: const Text('الاسم، الدخول، الميلاد، التليفون، البلد، أب الاعتراف، الكلية، السنة'),
               trailing: const Icon(Icons.chevron_left),
               onTap: _editProfile,
             ),

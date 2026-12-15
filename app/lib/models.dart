@@ -11,6 +11,8 @@ class User {
     this.birthDate,
     this.country,
     this.fatherOfConfession,
+    this.college,
+    this.studyYear,
     this.mustChangePassword = false,
   });
 
@@ -23,6 +25,8 @@ class User {
   final String? birthDate;
   final String? country;
   final String? fatherOfConfession;
+  final String? college;
+  final String? studyYear;
   final bool mustChangePassword;
 
   bool get isAdmin => role == 'service_admin' || role == 'branch_admin';
@@ -52,6 +56,8 @@ class User {
         birthDate: (j['birth_date'] as String?)?.split('T').first,
         country: j['country'] as String?,
         fatherOfConfession: j['father_of_confession'] as String?,
+        college: j['college'] as String?,
+        studyYear: j['study_year'] as String?,
         mustChangePassword: j['must_change_password'] == true,
       );
 }
