@@ -21,7 +21,7 @@ String formatDateTime(String? iso) {
 }
 
 void showError(BuildContext context, Object error) {
-  final text = error is ApiException ? error.message : 'حصلت مشكلة، جرّب تاني';
+  final text = error is ApiException ? error.message : 'حصلت مشكلة: $error';
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 

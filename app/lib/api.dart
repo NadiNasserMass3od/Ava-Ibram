@@ -29,12 +29,25 @@ class ApiException implements Exception {
         return 'المكان ده مش مسند لحد';
       case 'network':
         return 'مفيش نت أو السيرفر مش شغال';
+      case 'server_error':
+        return 'السيرفر رجع خطأ داخلي (500). جرّب تاني، ولو اتكرر قولنا.';
+      case 'bad_request':
+        return 'الطلب ناقص بيانات';
+      case 'bad_location':
+        return 'الإحداثيات مش صحيحة';
+      case 'missing_client_id':
+        return 'الطلب ناقص رقم الزيارة، جرّب تاني';
+      case 'forbidden':
+        return 'مالكش صلاحية للعملية دي';
+      case 'username_taken':
+        return 'اليوزر ده مستخدم قبل كده';
       case 'location_off':
         return 'خدمة الموقع مقفولة في الموبايل. افتحها وجرب تاني';
       case 'location_denied':
         return 'محتاج إذن الموقع عشان أحفظ مكان الشقة';
       default:
-        return 'حصلت مشكلة، جرّب تاني';
+        // بنوري الكود عشان لو حصلت مشكلة نعرف سببها بالظبط
+        return status > 0 ? 'حصلت مشكلة ($code $status)' : 'حصلت مشكلة، جرّب تاني';
     }
   }
 
