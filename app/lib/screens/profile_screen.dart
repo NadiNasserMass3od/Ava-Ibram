@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models.dart';
@@ -592,15 +591,6 @@ class _ContactCard extends StatelessWidget {
               },
               icon: const Icon(Icons.chat_bubble_outline, size: 18),
               label: const Text('افتح واتساب'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(const ClipboardData(text: _phone));
-                if (context.mounted) showInfo(context, 'اتنسخ الرقم');
-              },
-              icon: const Icon(Icons.copy, size: 18),
-              label: const Text('انسخ الرقم'),
             ),
             const SizedBox(height: 8),
             Text(
