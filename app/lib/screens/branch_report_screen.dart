@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
-import 'admin_home_screen.dart';
 
 /// تفاصيل فرع واحد في التقرير: إجمالي الفرع فوق، وتحته قسم أولاد وقسم بنات
 /// بالأرقام، والفرع بيجمع الاتنين.
@@ -27,21 +26,6 @@ class BranchReportScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text('${branch['branch_name'] ?? ''}'),
-        actions: [
-          IconButton(
-            tooltip: 'إدارة الفرع',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => AdminHomeScreen(
-                  session: session,
-                  branchId: '${branch['branch_id'] ?? ''}',
-                  branchName: '${branch['branch_name'] ?? ''}',
-                ),
-              ),
-            ),
-            icon: const Icon(Icons.admin_panel_settings_outlined),
-          ),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
