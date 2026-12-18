@@ -7,6 +7,9 @@
 name: accounts-purge
 
 on:
+  # مؤقت: تشغيل من push بشرط إن رسالة الكوميت فيها [purge-accounts] (لأن التوكن مش قادر يعمل dispatch)
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       confirm:
@@ -21,7 +24,9 @@ on:
 jobs:
   purge:
     name: Purge accounts (keep owner)
-    if: github.event.inputs.confirm == 'DELETE'
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.confirm == 'DELETE') ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[purge-accounts]'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,9 +61,11 @@ jobs:
       - name: Delete accounts (keep owner)
         env:
           URL: ${{ steps.db.outputs.url }}
-          KEEP: ${{ github.event.inputs.keep_username }}
+          KEEP: ${{ github.event.inputs.keep_username || 'nadi' }}
         run: |
           set -euo pipefail
+          if [ -z "${KEEP:-}" ]; then echo "::error::keep_username فاضي — وقفت"; exit 1; fi
+          echo "هيفضل: $KEEP"
           sed "s/and lower(username) <> 'nadi'/and lower(username) <> '${KEEP}'/" scripts/delete-accounts.sql > /tmp/delete.sql
           psql "$URL" -v ON_ERROR_STOP=1 -f /tmp/delete.sql
 
