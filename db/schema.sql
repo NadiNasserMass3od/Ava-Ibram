@@ -34,7 +34,7 @@ create table if not exists servants (
   username text not null,
   password_hash text not null,
   password_salt text not null,
-  password_iterations integer not null default 210000,
+  password_iterations integer not null default 100000,
   must_change_password boolean not null default true,
   is_active boolean not null default true,
   token_version integer not null default 1,

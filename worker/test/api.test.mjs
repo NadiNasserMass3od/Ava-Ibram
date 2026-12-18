@@ -1575,3 +1575,29 @@ test('٣٢. الحذف النهائي لكل الحسابات ما عدا nadi (
   assert.equal(me.status, 200);
   assert.equal(me.body.user.role, 'owner');
 });
+
+test('٣٣. الباسوردات متخزنة hash + salt (مش plaintext) والافتراضي ١٠٠٬٠٠٠', async () => {
+  const { hashPassword } = await import('../src/auth.js');
+  const row = (await sql`
+    select username, password_hash, password_salt, password_iterations
+      from servants where username = 'mina' limit 1
+  `)[0];
+  assert.ok(row, 'حساب مينا موجود');
+  assert.notEqual(row.password_hash, 'Mina@2026', 'الباسورد نفسه مش متخزن');
+  assert.ok(!row.password_hash.includes('Mina@2026'));
+  assert.equal(row.password_salt.length, 22, 'ملح ١٦ بايت base64url');
+  assert.equal(row.password_hash.length, 43, 'مفتاح ٢٥٦-بت base64url');
+
+  // نفس الملح والتكرارات بيدّي نفس الهاش، وأي باسورد تاني بيدّي هاش مختلف
+  const again = await hashPassword('Mina@2026', row.password_salt, row.password_iterations);
+  assert.equal(again, row.password_hash);
+  const wrong = await hashPassword('Mina@2027', row.password_salt, row.password_iterations);
+  assert.notEqual(wrong, row.password_hash);
+
+  // الافتراضي في السكيما = الحد اللي الكود بيستخدمه
+  const def = (await sql`
+    select column_default from information_schema.columns
+     where table_name = 'servants' and column_name = 'password_iterations'
+  `)[0];
+  assert.equal(def.column_default, '100000', 'الافتراضي موحّد على ١٠٠٬٠٠٠');
+});
