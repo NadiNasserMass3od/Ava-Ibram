@@ -32,10 +32,18 @@ jobs:
           DATABASE_URL_RAW: ${{ secrets.DATABASE_URL }}
         run: |
           set -euo pipefail
-          URL=$(printf '%s' "$DATABASE_URL_RAW" | tr -d '"'"'"'' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          if [ -z "$URL" ]; then echo "DATABASE_URL فاضي"; exit 1; fi
+          # السر ممكن يكون متلزق ومعه كلمة psql أو علامات تنصيص — بننضّفه من غير ما نطبعه
+          URL="$(printf '%s' "$DATABASE_URL_RAW" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^psql[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
+          case "$URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error::DATABASE_URL مش connection string — لازم يبدأ بـpostgresql:// (أول ١٢ حرف: $(printf '%s' "$URL" | cut -c1-12))"; exit 1 ;;
+          esac
           echo "::add-mask::$URL"
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          {
+            echo 'url<<__URL_EOF__'
+            echo "$URL"
+            echo '__URL_EOF__'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Counts before
         env:
