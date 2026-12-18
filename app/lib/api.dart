@@ -119,13 +119,26 @@ class Api {
   /// بدل ما نعمل ريكوست تاني (ده اللي بيمنع تكرار الطلب وقت الـprefetch)
   final Map<String, Future<Map<String, dynamic>>> _inflight = {};
 
+  /// رقم جيل الكاش: بيزيد مع أي كتابة ناجحة أو ريفريش يدوي، فأي قراية اتخزنت
+  /// قبل كده بتبقى قديمة ومابتتقدمش للشاشة تاني (بدل ما نستنى الـ٤٥ ثانية).
+  int _cacheGen = 0;
+
+  /// بيتنادى من زرار الريفريش اليدوي: القراية الجاية تروح للسيرفر بجد
+  void invalidateReads() {
+    _cacheGen++;
+    syncTick.value++;
+  }
+
   /// القراية: الكاش الطازج الأول (من غير طلب)، وبعد كده السيرفر، ولو مفيش نت الكاش
   Future<Map<String, dynamic>> get(String path, {Duration? freshFor}) async {
     final window = freshFor ?? freshWindow;
     if (window > Duration.zero) {
       final cachedNow = cache?.get(path);
       final at = cache?.at(path);
-      if (cachedNow != null && at != null && DateTime.now().difference(at) < window) {
+      if (cachedNow != null &&
+          at != null &&
+          cache?.genOf(path) == _cacheGen &&
+          DateTime.now().difference(at) < window) {
         servedFromCache = false;
         cacheAt = at;
         return cachedNow;
@@ -148,7 +161,7 @@ class Api {
       networkReads++;
       servedFromCache = false;
       cacheAt = null;
-      await cache?.put(path, data);
+      await cache?.put(path, data, _cacheGen);
       syncTick.value++;
       return data;
     } on ApiException catch (e) {
@@ -264,6 +277,11 @@ class Api {
     if (res.statusCode >= 400) {
       final code = (decoded is Map && decoded['error'] is String) ? decoded['error'] as String : 'server_error';
       throw ApiException(res.statusCode, code, decoded is Map<String, dynamic> ? decoded : null);
+    }
+    // أي كتابة ناجحة بتلغّي الكاش القديم: الشاشات اللي بعدها بتقرأ من السيرفر
+    if (method != 'GET') {
+      _cacheGen++;
+      syncTick.value++;
     }
     return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
   }

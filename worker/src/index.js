@@ -1037,6 +1037,7 @@ async function addBranchAdmin(request, sql, branchId, cors) {
     section: SECTIONS.has(body.section) ? body.section : 'boys',
     mustChange: true,
   });
+  if (admin?.conflict === 'username') return json({ error: 'username_taken' }, 409, cors);
   if (!admin) return json({ error: 'server_error' }, 500, cors);
   return json(
     { admin: { id: admin.id, name: admin.name, username: admin.username, section: admin.section }, temp_password: password },
@@ -1074,6 +1075,7 @@ async function setBranchAdmin(request, sql, user, branchId, cors) {
     phone: typeof body.phone === 'string' ? body.phone.trim() : null,
     mustChange: true,
   });
+  if (admin?.conflict === 'username') return json({ error: 'username_taken' }, 409, cors);
   if (!admin) return json({ error: 'server_error' }, 500, cors);
 
   return json(
@@ -1123,6 +1125,7 @@ async function adminRoutes(request, sql, user, url, path, cors) {
       section: targetSection(user, url, body) ?? 'boys',
       mustChange: true,
     });
+    if (created?.conflict === 'username') return json({ error: 'username_taken' }, 409, cors);
     if (!created) return json({ error: 'server_error' }, 500, cors);
     return json(
       { servant: { id: created.id, name: created.name, username: created.username, section: created.section }, temp_password: password },

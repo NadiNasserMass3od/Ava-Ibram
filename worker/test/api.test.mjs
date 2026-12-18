@@ -2,7 +2,7 @@
 // التشغيل: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { handle } from '../src/index.js';
 import { hashPassword, randomSalt } from '../src/auth.js';
@@ -20,6 +20,11 @@ const PETER = '22222222-2222-4222-8222-000000000003';
 // داتابيز واحدة للاختبار كله، وبنرجعها لحالة الـseed قبل كل اختبار
 const db = new PGlite();
 await db.exec(schema);
+// نفس اللي بيحصل على Neon في النشر: السكيما وبعدها كل الترحيلات بالترتيب.
+// من غير ده الاختبارات كانت بتشتغل على شكل داتابيز غير اللي في الإنتاج فعلاً.
+for (const f of readdirSync(new URL('../../db/migrations/', import.meta.url)).filter((n) => n.endsWith('.sql')).sort()) {
+  await db.exec(readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8'));
+}
 
 const sql = async (strings, ...values) => {
   const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? `$${i + 1}` : ''), '');
@@ -1296,4 +1301,128 @@ test('ريست المالك: بيمسح المخدومين والمسؤولين 
   // الخادم لسه بيدخل عادي
   const stillIn = await call('/api/me', { token: mina.token });
   assert.equal(stillIn.status, 200);
+});
+
+test('٢٨. أكتر من مسؤول على نفس الفرع ونفس القسم، واليوزرنيم بيتفضّى بعد الحذف', async () => {
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+
+  const branch = await call('/api/owner/branches', {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أسيوط' },
+  });
+  assert.equal(branch.status, 201);
+  const branchId = branch.body.branch.id;
+
+  const first = await call(`/api/owner/branches/${branchId}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أمين أولاد أول', username: 'emad1', section: 'boys' },
+  });
+  assert.equal(first.status, 201, first.text);
+
+  // التاني نفس الفرع ونفس القسم — قبل كده كان بيرجع 500 من قيد (فرع + قسم)
+  const second = await call(`/api/owner/branches/${branchId}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'عماد زكريا', username: 'emad', section: 'boys' },
+  });
+  assert.equal(second.status, 201, second.text);
+
+  const list = await call(`/api/owner/branches/${branchId}/admins`, { token: owner.token });
+  assert.equal(list.body.admins.length, 2, 'الفرع ليه مسؤولين على نفس القسم');
+
+  // الأمين الجديد بيدخل فعلاً
+  const login2 = await call('/api/login', {
+    method: 'POST',
+    body: { username: 'emad', password: second.body.temp_password },
+  });
+  assert.equal(login2.status, 200);
+
+  // نشيل الأول — اليوزرنيم بتاعه يتفضّى ويقدر المالك يعمل واحد جديد بيه
+  const removed = await call(`/api/owner/branches/${branchId}/admins/${first.body.admin.id}/remove`, {
+    method: 'POST',
+    token: owner.token,
+  });
+  assert.equal(removed.status, 200);
+
+  const reuse = await call(`/api/owner/branches/${branchId}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أمين أولاد تاني', username: 'emad1', section: 'girls' },
+  });
+  assert.equal(reuse.status, 201, 'اليوزرنيم رجع متاح بعد الحذف: ' + reuse.text);
+
+  // اللي اتشال مايدخلش تاني، واللي فضل بيدخل
+  const blocked = await call('/api/login', {
+    method: 'POST',
+    body: { username: 'emad1', password: first.body.temp_password },
+  });
+  assert.equal(blocked.status, 401, 'الحساب القديم اتعطّل');
+  const stillIn = await call('/api/login', {
+    method: 'POST',
+    body: { username: 'emad', password: second.body.temp_password },
+  });
+  assert.equal(stillIn.status, 200);
+
+  const after = await call(`/api/owner/branches/${branchId}/admins`, { token: owner.token });
+  assert.equal(after.body.admins.length, 2, 'الاتنين الجداد موجودين');
+  const usernames = after.body.admins.map((a) => a.username).sort();
+  assert.deepEqual(usernames, ['emad', 'emad1'], 'اليوزرنيم الجديد أخد مكان القديم');
+});
+
+test('٢٩. أرقام لوحة المالك مطابقة لمجموع تفاصيل الأقسام', async () => {
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+
+  const overview = await call('/api/owner/overview', { token: owner.token });
+  assert.equal(overview.status, 200);
+  assert.ok(overview.body.branches.length >= 1);
+
+  const sum = (sections, key) => sections.reduce((acc, s) => acc + (s[key] ?? 0), 0);
+  for (const b of overview.body.branches) {
+    const sections = b.sections_detail ?? [];
+    assert.equal(sections.length, 2, `${b.name}: قسمين`);
+    assert.equal(b.places, sum(sections, 'places'), `${b.name}: الأماكن`);
+    assert.equal(b.people, sum(sections, 'people'), `${b.name}: المخدومين`);
+    assert.equal(b.servants, sum(sections, 'servants'), `${b.name}: الخدام`);
+    assert.equal(b.admins_count, sum(sections, 'admins'), `${b.name}: المسؤولين`);
+    assert.equal(b.campaigns, sum(sections, 'campaigns'), `${b.name}: الافتقادات`);
+    assert.equal(b.visits, sum(sections, 'visits'), `${b.name}: الزيارات`);
+  }
+});
+
+test('٣٠. تقرير الفرع: الخدام والمسؤولين مش متداخلين', async () => {
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+  const admin = await login('admin', 'Admin@2026');
+
+  // نضيف أمين تاني على قسم الأولاد للفرع التجريبي
+  const branch = await call('/api/owner/branches', {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'فرع تاني' },
+  });
+  const branchId = branch.body.branch.id;
+  await call(`/api/owner/branches/${branchId}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'أمين إضافي', username: 'extra', section: 'boys' },
+  });
+
+  const report = await call('/api/owner/report', { token: owner.token });
+  assert.equal(report.status, 200);
+  const sum = (sections, key) => sections.reduce((acc, s) => acc + (s[key] ?? 0), 0);
+  for (const b of report.body.branches) {
+    const sections = b.sections_detail ?? [];
+    assert.equal(b.servants, sum(sections, 'servants'), `${b.branch_name}: خدام`);
+    assert.equal(b.admins, sum(sections, 'admins'), `${b.branch_name}: مسؤولين`);
+    assert.equal(b.people, sum(sections, 'people'), `${b.branch_name}: مخدومين`);
+    assert.equal(b.places, sum(sections, 'places'), `${b.branch_name}: أماكن`);
+  }
+
+  // أمين الفرع بيشوف قسمه هو بس
+  const mine = await call('/api/admin/report', { token: admin.token });
+  assert.equal(mine.status, 200);
 });

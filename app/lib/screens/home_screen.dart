@@ -111,7 +111,10 @@ class _HomeScreenState extends State<HomeScreen> {
           OfflineBar(api: widget.session.api, outbox: widget.session.outbox),
           Expanded(
             child: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () {
+          widget.session.api.invalidateReads();
+          return _load();
+        },
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null

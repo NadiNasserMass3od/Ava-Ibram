@@ -394,7 +394,10 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                     ),
                     Expanded(
                       child: RefreshIndicator(
-                  onRefresh: _load,
+                  onRefresh: () {
+                    widget.session.api.invalidateReads();
+                    return _load();
+                  },
                   child: _visible.isEmpty
                       ? (_rows.isEmpty
                       ? ListView(

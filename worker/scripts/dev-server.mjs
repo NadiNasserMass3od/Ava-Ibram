@@ -2,7 +2,7 @@
 // ومعاه البيانات الوهمية. مفيد لتجربة التطبيق من غير ما تعمل حساب Neon.
 // التشغيل: npm run dev:local
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { handle } from '../src/index.js';
 
@@ -10,6 +10,10 @@ const port = Number(process.env.PORT || 8787);
 
 const db = new PGlite();
 await db.exec(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+// نفس ترتيب النشر الحقيقي على Neon: السكيما وبعدها كل الترحيلات (عشان المحلي يطابق الإنتاج)
+for (const f of readdirSync(new URL('../../db/migrations/', import.meta.url)).filter((n) => n.endsWith('.sql')).sort()) {
+  await db.exec(readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8'));
+}
 await db.exec(readFileSync(new URL('../../db/seed.sql', import.meta.url), 'utf8'));
 
 // حساب مالك تجريبي محلي، عشان شاشات المالك تتجرّب وتتصوّر (بيانات وهمية بس)

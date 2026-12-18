@@ -252,14 +252,18 @@ class SectionStats {
     this.places = 0,
     this.people = 0,
     this.servants = 0,
+    this.admins = 0,
     this.campaigns = 0,
+    this.visits = 0,
   });
 
   final String section;
   final int places;
   final int people;
   final int servants;
+  final int admins;
   final int campaigns;
+  final int visits;
 
   String get label => section == 'girls' ? 'بنات' : 'أولاد';
 
@@ -268,7 +272,9 @@ class SectionStats {
         places: _int(j['places']),
         people: _int(j['people']),
         servants: _int(j['servants']),
+        admins: _int(j['admins']),
         campaigns: _int(j['campaigns']),
+        visits: _int(j['visits']),
       );
 }
 

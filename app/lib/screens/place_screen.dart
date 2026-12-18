@@ -392,7 +392,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                     ? ErrorView(error: _error!, onRetry: _load)
-                    : RefreshIndicator(onRefresh: _load, child: _buildBody(p!)),
+                    : RefreshIndicator(
+                      onRefresh: () {
+                        widget.session.api.invalidateReads();
+                        return _load();
+                      },
+                      child: _buildBody(p!),
+                    ),
           ),
         ],
       ),

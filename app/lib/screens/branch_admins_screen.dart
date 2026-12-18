@@ -33,7 +33,10 @@ class _BranchAdminsScreenState extends State<BranchAdminsScreen> {
       _error = null;
     });
     try {
-      final res = await widget.session.api.get('/api/owner/branches/${widget.branch.id}/admins');
+      // دايماً من السيرفر: الشاشة دي إدارة مسؤولين، فلازم تعرض آخر حالة بعد أي
+      // إضافة أو حذف (الكاش الطازج ٤٥ ثانية كان بيخلي القايمة القديمة تفضل ظاهرة)
+      final res = await widget.session.api
+          .get('/api/owner/branches/${widget.branch.id}/admins', freshFor: Duration.zero);
       final list = (res['admins'] as List?) ?? const [];
       if (!mounted) return;
       setState(() {
@@ -96,7 +99,10 @@ class _BranchAdminsScreenState extends State<BranchAdminsScreen> {
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
-                  onRefresh: _load,
+                  onRefresh: () {
+                    widget.session.api.invalidateReads();
+                    return _load();
+                  },
                   child: _admins.isEmpty
                       ? ListView(
                           padding: EdgeInsets.all(24),

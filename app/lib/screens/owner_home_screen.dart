@@ -309,7 +309,10 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           OfflineBar(api: widget.session.api, outbox: widget.session.outbox),
           Expanded(
             child: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () {
+          widget.session.api.invalidateReads();
+          return _load();
+        },
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
@@ -465,7 +468,8 @@ class _BranchCard extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          'أماكن ${sec.places} · مخدومين ${sec.people} · خدام ${sec.servants} · افتقادات ${sec.campaigns}',
+                          'أماكن ${sec.places} · مخدومين ${sec.people} · خدام ${sec.servants}'
+                          ' · مسؤولين ${sec.admins} · زيارات ${sec.visits} · افتقادات ${sec.campaigns}',
                           style: TextStyle(fontSize: AppFontSize.caption, color: context.mutedText),
                         ),
                       ),

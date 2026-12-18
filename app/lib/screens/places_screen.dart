@@ -56,7 +56,10 @@ class _PlacesScreenState extends State<PlacesScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.campaign?.name ?? 'أماكني')),
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () {
+          widget.session.api.invalidateReads();
+          return _load();
+        },
         child: _loading
             ? Center(child: CircularProgressIndicator())
             : _error != null

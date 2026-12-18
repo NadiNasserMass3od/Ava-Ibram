@@ -179,7 +179,10 @@ class _FeastsScreenState extends State<FeastsScreen> {
     final byMonth = _byMonth;
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () {
+        widget.session.api.invalidateReads();
+        return _load();
+      },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [

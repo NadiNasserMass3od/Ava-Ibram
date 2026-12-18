@@ -79,7 +79,10 @@ class _ReportScreenState extends State<ReportScreen> {
           : _error != null
               ? ErrorView(error: _error!, onRetry: _load)
               : RefreshIndicator(
-                  onRefresh: _load,
+                  onRefresh: () {
+                    widget.session.api.invalidateReads();
+                    return _load();
+                  },
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [

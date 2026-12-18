@@ -135,7 +135,10 @@ class _AdminAssignScreenState extends State<AdminAssignScreen> {
         ),
         Expanded(
           child: RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () {
+        widget.session.api.invalidateReads();
+        return _load();
+      },
       child: visible.isEmpty
           ? const NoMatches()
           : ListView.builder(

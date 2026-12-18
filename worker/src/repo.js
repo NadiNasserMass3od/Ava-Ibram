@@ -443,7 +443,7 @@ export async function listBranchesWithStats(sql) {
            (select count(*) from people pe join places p on p.id = pe.place_id
              where p.branch_id = b.id and pe.is_active)::int as people,
            (select count(*) from servants s
-             where s.branch_id = b.id and s.is_active and s.role in ('servant', 'branch_admin'))::int as servants,
+             where s.branch_id = b.id and s.is_active and s.role = 'servant')::int as servants,
            (select count(*) from campaigns c where c.branch_id = b.id)::int as campaigns,
            (select count(*) from visits v join campaigns c on c.id = v.campaign_id
              where c.branch_id = b.id)::int as visits,
@@ -458,11 +458,19 @@ export async function listBranchesWithStats(sql) {
                                     and coalesce(p.section, 'boys') = sec.section),
                       'servants', (select count(*) from servants s2
                                     where s2.is_active and s2.branch_id = b.id
-                                      and s2.role in ('servant', 'branch_admin')
+                                      and s2.role = 'servant'
                                       and coalesce(s2.section, 'boys') = sec.section),
+                      'admins', (select count(*) from servants s4
+                                  where s4.is_active and s4.branch_id = b.id
+                                    and s4.role = 'branch_admin'
+                                    and coalesce(s4.section, 'boys') = sec.section),
                       'campaigns', (select count(*) from campaigns c2
                                      where c2.branch_id = b.id
-                                       and coalesce(c2.section, 'boys') = sec.section)
+                                       and coalesce(c2.section, 'boys') = sec.section),
+                      'visits', (select count(*) from visits v2
+                                   join campaigns c3 on c3.id = v2.campaign_id
+                                  where c3.branch_id = b.id
+                                    and coalesce(c3.section, 'boys') = sec.section)
                     ) order by sec.section)
              from (values ('boys'), ('girls')) as sec(section)
            ), '[]'::json) as sections_detail
@@ -512,20 +520,32 @@ export async function activeBranchAdmin(sql, branchId) {
 
 export async function deactivateBranchAdmins(sql, branchId) {
   await sql`
-    update servants set is_active = false, token_version = token_version + 1
-    where branch_id = ${branchId}::uuid and role = 'branch_admin' and is_active
+    update servants
+       set is_active = false,
+           token_version = token_version + 1,
+           username = left(username, 24) || '~del-' || substr(replace(id::text, '-', ''), 1, 8)
+     where branch_id = ${branchId}::uuid and role = 'branch_admin' and is_active
   `;
 }
 
 export async function insertServant(sql, { branchId, name, role, username, passwordHash, salt, iterations, phone, section = null, mustChange = true }) {
-  const rows = await sql`
-    insert into servants (branch_id, name, role, username, password_hash, password_salt,
-                          password_iterations, must_change_password, phone, section)
-    values (${branchId}::uuid, ${name}, ${role}, ${username}, ${passwordHash}, ${salt},
-            ${iterations}, ${mustChange}, ${phone}, ${section})
-    returning id, name, username, role, branch_id, section
-  `;
-  return rows[0] ?? null;
+  try {
+    const rows = await sql`
+      insert into servants (branch_id, name, role, username, password_hash, password_salt,
+                            password_iterations, must_change_password, phone, section)
+      values (${branchId}::uuid, ${name}, ${role}, ${username}, ${passwordHash}, ${salt},
+              ${iterations}, ${mustChange}, ${phone}, ${section})
+      returning id, name, username, role, branch_id, section
+    `;
+    return rows[0] ?? null;
+  } catch (e) {
+    // قيد فريد اتضرب (23505). بنفرّق: اليوزرنيم محجوز ولا قيد تاني
+    const detail = `${e?.constraint ?? ''} ${e?.message ?? ''}`;
+    if (e && (e.code === '23505' || /duplicate key|unique/i.test(detail))) {
+      return { conflict: /username/i.test(detail) ? 'username' : 'duplicate' };
+    }
+    throw e;
+  }
 }
 
 export async function listBranchServants(sql, branchId, section = null) {
@@ -701,10 +721,14 @@ export async function listBranchAdmins(sql, branchId) {
   `;
 }
 
+// شيل أمين الفرع: الحساب بيتعطّل واليوزرنيم بيتفضّى (بيتغيّر لاسم داخلي)،
+// عشان يقدر المالك يعمل أمين جديد بنفس اليوزرنيم، وبيانات الفرع مابتتأثرش.
 export async function deactivateBranchAdmin(sql, branchId, servantId) {
   const rows = await sql`
     update servants
-       set is_active = false, token_version = token_version + 1
+       set is_active = false,
+           token_version = token_version + 1,
+           username = left(username, 24) || '~del-' || substr(replace(id::text, '-', ''), 1, 8)
      where id = ${servantId}::uuid
        and branch_id = ${branchId}::uuid
        and role = 'branch_admin'
@@ -822,7 +846,7 @@ export async function branchReport(sql, branchId) {
                           and coalesce(p.section, 'boys') = sec.section)::int as people,
                       (select count(*) from servants s2
                         where s2.is_active and s2.branch_id = b.id
-                          and s2.role in ('servant', 'branch_admin')
+                          and s2.role = 'servant'
                           and coalesce(s2.section, 'boys') = sec.section)::int as servants,
                       (select count(*) from servants s3
                         where s3.is_active and s3.branch_id = b.id
@@ -830,7 +854,11 @@ export async function branchReport(sql, branchId) {
                           and coalesce(s3.section, 'boys') = sec.section)::int as admins,
                       (select count(*) from campaigns c2
                         where c2.branch_id = b.id
-                          and coalesce(c2.section, 'boys') = sec.section)::int as campaigns
+                          and coalesce(c2.section, 'boys') = sec.section)::int as campaigns,
+                      (select count(*) from visits v2
+                         join campaigns c3 on c3.id = v2.campaign_id
+                        where c3.branch_id = b.id
+                          and coalesce(c3.section, 'boys') = sec.section)::int as visits
                from (values ('boys'), ('girls')) as sec(section)
              ) x
            ), '[]'::json) as sections_detail

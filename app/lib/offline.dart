@@ -24,14 +24,27 @@ class OfflineCache {
 
   String _key(String path) => 'cache:$userId:$path';
 
-  Future<void> put(String path, Map<String, dynamic> data) async {
+  Future<void> put(String path, Map<String, dynamic> data, [int gen = 0]) async {
     try {
       await _prefs.setString(
         _key(path),
-        jsonEncode({'at': DateTime.now().toIso8601String(), 'data': data}),
+        jsonEncode({'at': DateTime.now().toIso8601String(), 'gen': gen, 'data': data}),
       );
     } catch (_) {
       // الكاش مش حرج: لو فشل التخزين بنكمل عادي
+    }
+  }
+
+  /// جيل الكاش اللي اتخزنت فيه القراية دي (null يعني مش معروف/قديم)
+  int? genOf(String path) {
+    final raw = _prefs.getString(_key(path));
+    if (raw == null) return null;
+    try {
+      final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final g = m['gen'];
+      return g is int ? g : null;
+    } catch (_) {
+      return null;
     }
   }
 

@@ -113,7 +113,10 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                     ),
                     Expanded(
                       child: RefreshIndicator(
-                  onRefresh: _loadDays,
+                  onRefresh: () {
+                    widget.session.api.invalidateReads();
+                    return _loadDays();
+                  },
                   child: _visible.isEmpty
                       ? (_days.isEmpty
                       ? ListView(

@@ -124,7 +124,10 @@ class _PlaceHistoryScreenState extends State<PlaceHistoryScreen> {
             : _error != null
                 ? ErrorView(error: _error!, onRetry: _load)
                 : RefreshIndicator(
-                    onRefresh: _load,
+                    onRefresh: () {
+                      widget.session.api.invalidateReads();
+                      return _load();
+                    },
                     child: _rows.isEmpty
                         ? ListView(
                             padding: const EdgeInsets.all(AppSpace.xl),
