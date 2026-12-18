@@ -1,9 +1,9 @@
 # ⚠️ مؤقت: بيتمسح بعد الاستخدام
-# نسخة احتياطية داخل الداتابيز نفسها + حذف نهائي لكل الحسابات ما عدا nadi (بأمر نادي، ١٨ ديسمبر ٢٠٢٦).
+# حذف نهائي لكل الحسابات ما عدا nadi (بأمر نادي، ١٨ ديسمبر ٢٠٢٦) — من غير نسخة احتياطية، زي ما طلب.
 #
-# مهم: الريبو PUBLIC، فمفيش أي بيانات شخصية بتطلع بره الداتابيز:
-#   - النسخة الاحتياطية بتتعمل جداول backup_<وقت>_<اسم الجدول> جوه Neon نفسه.
-#   - اللوج بيطبع أعداد بس (مفيش أسماء ولا أرقام تليفونات ولا dump).
+# ملاحظات:
+#   - الريبو PUBLIC: اللوج بيطبع أعداد بس (مفيش أسماء ولا أرقام تليفونات ولا dump).
+#   - مفيش artifact.
 name: accounts-purge
 
 on:
@@ -20,7 +20,7 @@ on:
 
 jobs:
   purge:
-    name: Backup (inside DB) + purge accounts
+    name: Purge accounts (keep owner)
     if: github.event.inputs.confirm == 'DELETE'
     runs-on: ubuntu-latest
     steps:
@@ -44,33 +44,6 @@ jobs:
           set -euo pipefail
           echo "=== أعداد قبل ==="
           psql "$URL" -v ON_ERROR_STOP=1 -f scripts/account-counts.sql
-
-      - name: Backup inside the database (no data leaves Neon)
-        env:
-          URL: ${{ steps.db.outputs.url }}
-        run: |
-          set -euo pipefail
-          psql "$URL" -v ON_ERROR_STOP=1 <<'SQL'
-          do $$
-          declare
-            t text;
-            suffix text := to_char(now() at time zone 'utc', 'YYYYMMDD_HH24MI');
-          begin
-            foreach t in array array[
-              'branches','servants','places','people','place_servants','campaigns',
-              'assignments','visits','visit_people','attendance_days','attendance',
-              'place_location_changes'
-            ]
-            loop
-              execute format('create table if not exists %I as select * from %I', 'backup_' || suffix || '_' || t, t);
-            end loop;
-            raise notice 'backup suffix: %', suffix;
-          end $$;
-          SQL
-          echo "=== جداول النسخة الاحتياطية ==="
-          psql "$URL" -v ON_ERROR_STOP=1 -c "select table_name from information_schema.tables where table_schema = 'public' and table_name like 'backup\\_%' order by table_name"
-          echo "=== أعداد النسخة الاحتياطية (لازم تساوي أعداد قبل) ==="
-          psql "$URL" -v ON_ERROR_STOP=1 -c "select table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I', table_name), false, true, '')))[1]::text::int as rows from information_schema.tables where table_schema = 'public' and table_name like 'backup\\_%' order by table_name"
 
       - name: Delete accounts (keep owner)
         env:
