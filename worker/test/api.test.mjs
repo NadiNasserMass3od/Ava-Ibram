@@ -1493,3 +1493,85 @@ test('٣١. المالك: قايمة كل الحسابات، ومسحها مع �
   const me = await call('/api/me', { token: owner.token });
   assert.equal(me.status, 200);
 });
+
+test('٣٢. الحذف النهائي لكل الحسابات ما عدا nadi (سكربت scripts/delete-accounts.sql)', async () => {
+  const { hashPassword: hp, randomSalt: rs } = await import('../src/auth.js');
+  const salt = rs();
+  const hash = await hp('Owner@2026', salt);
+  await db.exec(`
+    insert into servants (branch_id, name, role, username, password_hash, password_salt,
+                          password_iterations, must_change_password)
+    values (null, 'نادي ناصر مسعود', 'owner', 'nadi', '${hash}', '${salt}', 100000, false)
+  `);
+
+  // بيانات مربوطة بالحسابات: زيارة، حضور، ومراجع مش cascade
+  await db.exec(`
+    insert into visits (campaign_id, place_id, servant_id, client_id, visited_at)
+    values ('${CAMPAIGN}', '${PLACE(1)}', '${MINA}', 'test-delete-1', now())
+    on conflict do nothing;
+    insert into attendance (servant_id, day, status)
+    values ('${MINA}', '2026-12-15', 'present')
+    on conflict do nothing;
+    update places set details_updated_by = '${MINA}' where id = '${PLACE(1)}';
+    insert into place_location_changes (place_id, lat, lon, changed_by)
+    values ('${PLACE(1)}', 27.1, 31.1, '${MINA}');
+    update campaigns set opened_by = '${MINA}' where id = '${CAMPAIGN}';
+  `);
+
+  const before = await sql`
+    select (select count(*) from servants where role <> 'owner')::int as accounts,
+           (select count(*) from visits)::int as visits,
+           (select count(*) from assignments)::int as assignments,
+           (select count(*) from place_servants)::int as place_servants,
+           (select count(*) from attendance)::int as attendance,
+           (select count(*) from places)::int as places,
+           (select count(*) from people)::int as people,
+           (select count(*) from branches)::int as branches
+  `;
+  assert.ok(before[0].accounts >= 3);
+  assert.ok(before[0].visits > 0, 'في زيارات قبل الحذف');
+
+  const script = readFileSync(new URL('../../scripts/delete-accounts.sql', import.meta.url), 'utf8');
+  await db.exec(script);
+
+  const after = await sql`
+    select (select count(*) from servants where role <> 'owner')::int as accounts,
+           (select count(*) from servants)::int as all_accounts,
+           (select count(*) from visits)::int as visits,
+           (select count(*) from assignments)::int as assignments,
+           (select count(*) from place_servants)::int as place_servants,
+           (select count(*) from attendance)::int as attendance,
+           (select count(*) from places)::int as places,
+           (select count(*) from people)::int as people,
+           (select count(*) from branches)::int as branches,
+           (select count(*) from campaigns)::int as campaigns
+  `;
+  assert.equal(after[0].accounts, 0, 'كل الحسابات ما عدا المالك اتمسحت');
+  assert.equal(after[0].all_accounts, 1, 'فضل حساب واحد');
+  // اللي بيتمسح مع الحساب
+  assert.equal(after[0].visits, 0, 'الزيارات اتمسحت مع الحسابات');
+  assert.equal(after[0].assignments, 0);
+  assert.equal(after[0].place_servants, 0);
+  assert.equal(after[0].attendance, 0);
+  // اللي بيفضل
+  assert.equal(after[0].places, before[0].places, 'الأماكن فضلت');
+  assert.equal(after[0].people, before[0].people, 'المخدومين فضلوا');
+  assert.equal(after[0].branches, before[0].branches, 'الفروع فضلت');
+  assert.ok(after[0].campaigns > 0, 'الافتقادات فضلت');
+  // المراجع اللي مش cascade بتتفضّى مش بتتكسر
+  const nulled = await sql`
+    select (select count(*) from places where details_updated_by is not null)::int as places_by,
+           (select count(*) from place_location_changes where changed_by is not null)::int as changes_by,
+           (select count(*) from campaigns where opened_by is not null)::int as campaigns_by
+  `;
+  assert.equal(nulled[0].places_by, 0);
+  assert.equal(nulled[0].changes_by, 0);
+  assert.equal(nulled[0].campaigns_by, 0);
+
+  // المالك لسه بيدخل
+  const owner = await call('/api/login', { method: 'POST', body: { username: 'nadi', password: 'Owner@2026' } });
+  assert.equal(owner.status, 200, owner.text);
+  const me = await call('/api/me', { token: owner.body.token });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.user.role, 'owner');
+});
