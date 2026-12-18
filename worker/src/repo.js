@@ -712,6 +712,41 @@ export async function listBranchPlaces(sql, branchId, section = null) {
 
 // ---------- مسؤولو الفرع (أكتر من واحد) ----------
 
+// ---------- كل الحسابات (للمالك) ----------
+
+// كل الحسابات على كل الفروع + عدد الحاجات المربوطة بكل حساب
+// (بنستخدمه في النسخة الاحتياطية قبل أي مسح، وفي العرض قبل التنفيذ)
+export async function listAllAccounts(sql) {
+  return await sql`
+    select s.id, s.name, s.username, s.role, s.phone, s.section, s.is_active,
+           s.must_change_password, s.branch_id, b.name as branch_name, s.created_at,
+           (select count(*) from visits v where v.servant_id = s.id)::int as visits,
+           (select count(*) from assignments a where a.servant_id = s.id)::int as assignments,
+           (select count(*) from place_servants ps where ps.servant_id = s.id)::int as place_servants,
+           (select count(*) from attendance at where at.servant_id = s.id)::int as attendance
+    from servants s
+    left join branches b on b.id = s.branch_id
+    order by (s.role = 'owner') desc, b.name nulls first, s.name
+  `;
+}
+
+// تعطيل كل الحسابات ما عدا المالك (وتفضية اليوزرنيم عشان يتعمل حساب جديد بنفس الاسم).
+// مابنمسحش صفوف: الزيارات والإسنادات ومسؤوليات الأماكن والحضور كلها بتفضل زي ما هي.
+export async function purgeAccountsExcept(sql, keepUsernames = []) {
+  const keep = keepUsernames.map((u) => String(u).toLowerCase());
+  const rows = await sql`
+    update servants
+       set is_active = false,
+           token_version = token_version + 1,
+           username = left(username, 24) || '~del-' || substr(replace(id::text, '-', ''), 1, 8)
+     where role <> 'owner'
+       and is_active
+       and not (lower(username) = any(${keep}::text[]))
+    returning id, name, username, role
+  `;
+  return rows;
+}
+
 export async function listBranchAdmins(sql, branchId) {
   return await sql`
     select id, name, username, phone, must_change_password, created_at, section

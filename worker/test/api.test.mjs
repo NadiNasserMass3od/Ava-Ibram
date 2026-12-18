@@ -1426,3 +1426,70 @@ test('٣٠. تقرير الفرع: الخدام والمسؤولين مش متد
   const mine = await call('/api/admin/report', { token: admin.token });
   assert.equal(mine.status, 200);
 });
+
+test('٣١. المالك: قايمة كل الحسابات، ومسحها مع الحفاظ على بيانات الخدمة', async () => {
+  await createOwner();
+  const owner = await login('owner', 'Owner@2026');
+  const admin = await login('admin', 'Admin@2026');
+
+  // الأمين مش مالك: ممنوع
+  const forbidden = await call('/api/owner/accounts', { token: admin.token });
+  assert.equal(forbidden.status, 403);
+  const forbiddenPurge = await call('/api/owner/accounts/purge', {
+    method: 'POST',
+    token: admin.token,
+    body: { confirm: 'purge' },
+  });
+  assert.equal(forbiddenPurge.status, 403);
+
+  const before = await call('/api/owner/accounts', { token: owner.token });
+  assert.equal(before.status, 200);
+  const others = before.body.accounts.filter((a) => a.role !== 'owner' && a.is_active);
+  assert.ok(others.length >= 3, 'في حسابات غير المالك');
+  const visitsBefore = before.body.accounts.reduce((n, a) => n + a.visits, 0);
+  const placeServantsBefore = before.body.accounts.reduce((n, a) => n + a.place_servants, 0);
+
+  // لازم تأكيد
+  const noConfirm = await call('/api/owner/accounts/purge', { method: 'POST', token: owner.token, body: {} });
+  assert.equal(noConfirm.status, 400);
+
+  const purged = await call('/api/owner/accounts/purge', {
+    method: 'POST',
+    token: owner.token,
+    body: { confirm: 'purge' },
+  });
+  assert.equal(purged.status, 200, purged.text);
+  assert.equal(purged.body.purged, others.length, 'كل الحسابات ما عدا المالك اتعطّلت');
+  assert.deepEqual(purged.body.active_after.map((a) => a.username), ['owner'], 'فضل المالك بس');
+
+  // بيانات الخدمة زي ما هي
+  const counts = await sql`
+    select (select count(*) from visits)::int as visits,
+           (select count(*) from place_servants)::int as place_servants,
+           (select count(*) from places)::int as places,
+           (select count(*) from people)::int as people
+  `;
+  assert.equal(counts[0].visits, visitsBefore, 'الزيارات فضلت');
+  assert.equal(counts[0].place_servants, placeServantsBefore, 'مسؤوليات الأماكن فضلت');
+  assert.ok(counts[0].places > 0 && counts[0].people > 0, 'الأماكن والمخدومين فضلوا');
+
+  // الحسابات القديمة مابتدخلش، واليوزرنيم بقى متاح
+  const blocked = await call('/api/login', { method: 'POST', body: { username: 'mina', password: 'Mina@2026' } });
+  assert.equal(blocked.status, 401);
+  const mineAgain = await call('/api/owner/branches', {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'فرع جديد' },
+  });
+  assert.equal(mineAgain.status, 201);
+  const newAdmin = await call(`/api/owner/branches/${mineAgain.body.branch.id}/admins`, {
+    method: 'POST',
+    token: owner.token,
+    body: { name: 'مينا جديد', username: 'mina', section: 'boys' },
+  });
+  assert.equal(newAdmin.status, 201, 'اليوزرنيم القديم رجع متاح: ' + newAdmin.text);
+
+  // المالك لسه بيدخل
+  const me = await call('/api/me', { token: owner.token });
+  assert.equal(me.status, 200);
+});

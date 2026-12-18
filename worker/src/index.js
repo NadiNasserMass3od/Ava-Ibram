@@ -247,6 +247,51 @@ export async function handle(request, env, sql, now = new Date()) {
       return json({ branch }, 201, cors);
     }
 
+    if (path === '/api/owner/accounts' && request.method === 'GET') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      const accounts = await repo.listAllAccounts(sql);
+      return json(
+        {
+          accounts,
+          totals: {
+            all: accounts.length,
+            active: accounts.filter((a) => a.is_active).length,
+            owners: accounts.filter((a) => a.role === 'owner').length,
+          },
+        },
+        200,
+        cors,
+      );
+    }
+
+    // مسح الحسابات (تعطيل + تفضية يوزرنيم) ما عدا المالك: بيانات الخدمة مابتتمسحش
+    if (path === '/api/owner/accounts/purge' && request.method === 'POST') {
+      if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
+      const body = await readJson(request);
+      if (body.confirm !== 'purge') return json({ error: 'confirm_required' }, 400, cors);
+      const keep = Array.isArray(body.keep_usernames)
+        ? body.keep_usernames.filter((u) => typeof u === 'string')
+        : [];
+      const before = await repo.listAllAccounts(sql);
+      const removed = await repo.purgeAccountsExcept(sql, keep);
+      const after = await repo.listAllAccounts(sql);
+      return json(
+        {
+          purged: removed.length,
+          purged_accounts: removed,
+          active_after: after.filter((a) => a.is_active).map((a) => ({ id: a.id, name: a.name, username: a.username, role: a.role })),
+          kept_data: {
+            visits: before.reduce((n, a) => n + a.visits, 0),
+            assignments: before.reduce((n, a) => n + a.assignments, 0),
+            place_servants: before.reduce((n, a) => n + a.place_servants, 0),
+            attendance: before.reduce((n, a) => n + a.attendance, 0),
+          },
+        },
+        200,
+        cors,
+      );
+    }
+
     m = path.match(/^\/api\/owner\/branches\/([^/]+)\/admins$/);
     if (m && request.method === 'GET') {
       if (user.role !== 'owner') return json({ error: 'forbidden' }, 403, cors);
