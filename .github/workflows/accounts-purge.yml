@@ -1,5 +1,9 @@
 # ⚠️ مؤقت: بيتمسح بعد الاستخدام
-# نسخة احتياطية كاملة + حذف نهائي لكل الحسابات ما عدا nadi (بأمر نادي، ١٨ ديسمبر ٢٠٢٦).
+# نسخة احتياطية داخل الداتابيز نفسها + حذف نهائي لكل الحسابات ما عدا nadi (بأمر نادي، ١٨ ديسمبر ٢٠٢٦).
+#
+# مهم: الريبو PUBLIC، فمفيش أي بيانات شخصية بتطلع بره الداتابيز:
+#   - النسخة الاحتياطية بتتعمل جداول backup_<وقت>_<اسم الجدول> جوه Neon نفسه.
+#   - اللوج بيطبع أعداد بس (مفيش أسماء ولا أرقام تليفونات ولا dump).
 name: accounts-purge
 
 on:
@@ -16,7 +20,7 @@ on:
 
 jobs:
   purge:
-    name: Backup + purge accounts
+    name: Backup (inside DB) + purge accounts
     if: github.event.inputs.confirm == 'DELETE'
     runs-on: ubuntu-latest
     steps:
@@ -32,37 +36,41 @@ jobs:
           if [ -z "$URL" ]; then echo "DATABASE_URL فاضي"; exit 1; fi
           echo "::add-mask::$URL"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
-          mkdir -p out
-
-      - name: Backup — full data dump (CSV per table)
-        env:
-          URL: ${{ steps.db.outputs.url }}
-        run: |
-          set -euo pipefail
-          TABLES="branches servants places people place_servants campaigns assignments visits visit_people attendance_days attendance place_location_changes"
-          for t in $TABLES; do
-            echo "dumping $t"
-            psql "$URL" -v ON_ERROR_STOP=1 -c "\copy (select * from $t) to 'out/$t.csv' with (format csv, header true)"
-          done
-          wc -l out/*.csv
-
-      - name: Backup — schema + pg_dump (لو نسخة pg_dump متوافقة)
-        continue-on-error: true
-        env:
-          URL: ${{ steps.db.outputs.url }}
-        run: |
-          pg_dump --no-owner --no-privileges --schema-only "$URL" > out/schema-dump.sql
-          pg_dump --no-owner --no-privileges "$URL" > out/full-backup.sql
-          gzip -9 out/full-backup.sql
-          ls -la out
 
       - name: Counts before
         env:
           URL: ${{ steps.db.outputs.url }}
         run: |
           set -euo pipefail
-          psql "$URL" -v ON_ERROR_STOP=1 -f scripts/account-counts.sql > out/report-before.txt
-          cat out/report-before.txt
+          echo "=== أعداد قبل ==="
+          psql "$URL" -v ON_ERROR_STOP=1 -f scripts/account-counts.sql
+
+      - name: Backup inside the database (no data leaves Neon)
+        env:
+          URL: ${{ steps.db.outputs.url }}
+        run: |
+          set -euo pipefail
+          psql "$URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare
+            t text;
+            suffix text := to_char(now() at time zone 'utc', 'YYYYMMDD_HH24MI');
+          begin
+            foreach t in array array[
+              'branches','servants','places','people','place_servants','campaigns',
+              'assignments','visits','visit_people','attendance_days','attendance',
+              'place_location_changes'
+            ]
+            loop
+              execute format('create table if not exists %I as select * from %I', 'backup_' || suffix || '_' || t, t);
+            end loop;
+            raise notice 'backup suffix: %', suffix;
+          end $$;
+          SQL
+          echo "=== جداول النسخة الاحتياطية ==="
+          psql "$URL" -v ON_ERROR_STOP=1 -c "select table_name from information_schema.tables where table_schema = 'public' and table_name like 'backup\\_%' order by table_name"
+          echo "=== أعداد النسخة الاحتياطية (لازم تساوي أعداد قبل) ==="
+          psql "$URL" -v ON_ERROR_STOP=1 -c "select table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I', table_name), false, true, '')))[1]::text::int as rows from information_schema.tables where table_schema = 'public' and table_name like 'backup\\_%' order by table_name"
 
       - name: Delete accounts (keep owner)
         env:
@@ -70,30 +78,17 @@ jobs:
           KEEP: ${{ github.event.inputs.keep_username }}
         run: |
           set -euo pipefail
-          psql "$URL" -v ON_ERROR_STOP=1 -c "select id, username, role, is_active from servants order by role, username" > out/accounts-before.txt
-          cat out/accounts-before.txt
-          sed "s/and lower(username) <> 'nadi'/and lower(username) <> '${KEEP}'/" scripts/delete-accounts.sql > out/delete.sql
-          psql "$URL" -v ON_ERROR_STOP=1 -f out/delete.sql
-          psql "$URL" -v ON_ERROR_STOP=1 -c "select id, username, role, is_active from servants order by role, username" > out/accounts-after.txt
-          cat out/accounts-after.txt
+          sed "s/and lower(username) <> 'nadi'/and lower(username) <> '${KEEP}'/" scripts/delete-accounts.sql > /tmp/delete.sql
+          psql "$URL" -v ON_ERROR_STOP=1 -f /tmp/delete.sql
 
-      - name: Counts after + report
+      - name: Counts after
         env:
           URL: ${{ steps.db.outputs.url }}
         run: |
           set -euo pipefail
-          psql "$URL" -v ON_ERROR_STOP=1 -f scripts/account-counts.sql > out/report-after.txt
-          cat out/report-after.txt
-          psql "$URL" -v ON_ERROR_STOP=1 -t -c "select 'owner_ok=' || count(*) from servants where lower(username) = 'nadi' and role = 'owner' and is_active" >> out/report-after.txt
-          {
-            echo "=== قبل ==="; cat out/report-before.txt
-            echo; echo "=== بعد ==="; cat out/report-after.txt
-          } > out/report.txt
-          cat out/report.txt
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: accounts-backup-and-report
-          path: out/
-          if-no-files-found: error
-          retention-days: 30
+          echo "=== أعداد بعد ==="
+          psql "$URL" -v ON_ERROR_STOP=1 -f scripts/account-counts.sql
+          echo "=== الحسابات الباقية (بالدور) ==="
+          psql "$URL" -v ON_ERROR_STOP=1 -c "select role, count(*) as accounts, count(*) filter (where is_active) as active from servants group by role order by role"
+          echo "=== المالك ==="
+          psql "$URL" -v ON_ERROR_STOP=1 -c "select username, role, is_active, must_change_password from servants where role = 'owner'"
